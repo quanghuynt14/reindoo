@@ -171,7 +171,7 @@ jobs:
           shoot real-en-after    -open ladder -language english
           ls -la build/Build/Products/Debug-iphonesimulator/Reindoo.app/lexicon.sqlite
       - name: Essayer les gestes
-        if: false
+        if: always()
         working-directory: ios
         run: |
           device=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in d for x in d[k] if x['state']=='Booted'))")
@@ -202,7 +202,7 @@ jobs:
           PY
           exit $status
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: false
         with:
           name: screenshots
           path: ios/shots
