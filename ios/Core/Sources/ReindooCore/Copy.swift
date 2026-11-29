@@ -116,7 +116,10 @@ public struct Copy: Equatable, Sendable {
     public var derived: String { pick("Derived words", "Dérivés", "Từ phái sinh") }
     /// Quand l'entrée lit deux langues de sens, chacune a son titre : son
     /// nom, rien d'autre. D'où vient le sens ne sert pas à qui le lit.
-    public func sensesHeading(_ language: Language) -> String { languageInline(language) }
+    public func sensesHeading(_ language: Language) -> String {
+        let name = languageInline(language)
+        return name.prefix(1).uppercased() + name.dropFirst()
+    }
     /// Le menu de la page Dictionnaire : où chercher, et dans quelle langue
     /// lire les sens.
     public var dictionarySettings: String { pick("Settings", "Réglages", "Cài đặt") }

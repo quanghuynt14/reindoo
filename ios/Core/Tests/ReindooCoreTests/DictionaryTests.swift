@@ -923,7 +923,7 @@ import Testing
         try app.search("aller")
         let headings = (try app.state("senses", as: [[String: Any]].self) ?? []).compactMap { $0["heading"] as? String }
         #expect(headings == [Harness.copy.sensesHeading(.vietnamese), Harness.copy.sensesHeading(.english)])
-        #expect(Copy(.french).sensesHeading(.english) == "anglais")
+        #expect(Copy(.french).sensesHeading(.english) == "Anglais")
     }
 
     @Test func theCategoryStandsAboveTheSenseInTheInterfaceLanguage() throws {
