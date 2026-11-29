@@ -30,6 +30,15 @@ enum Text {
             .joined(separator: " / ")
     }
 
+    /// La première parenthèse d'un sens, et ce qui suit : « (Danh từ)
+    /// Échelle. » rend (« Danh từ », « Échelle. »).
+    static func leadingGroup(_ explain: String) -> (String, String)? {
+        guard explain.hasPrefix("("), let close = explain.firstIndex(of: ")") else { return nil }
+        let inside = String(explain[explain.index(after: explain.startIndex)..<close])
+        let rest = explain[explain.index(after: close)...].trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty ? nil : (inside, rest)
+    }
+
     /// Une ligne de tête sans ses précisions entre parenthèses, même
     /// imbriquées : « Thang ((nghĩa đen) & (nghĩa bóng)) » rend « Thang ».
     /// Une partie qui n'était qu'une parenthèse reste telle quelle.

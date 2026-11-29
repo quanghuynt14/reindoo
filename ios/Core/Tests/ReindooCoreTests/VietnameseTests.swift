@@ -43,11 +43,11 @@ import Testing
         #expect(try app.state("senses.0.note") == "Pour un homme, on dit plutôt « đẹp trai ».")
         #expect(try app.state("senses.0.examples.0.targetTranslation") == "Elle est très belle.")
         #expect(try app.state("senses.1.heading", as: String.self) == nil)
-        #expect(try app.state("senses.1.explain") == "(Adjectif) [familier] bon, réussi")
+        #expect(try app.state("senses.1.explain") == "[familier] bon, réussi")
         // Le Wiktionnaire suit, tel quel, et ses numéros repartent de 1.
         #expect(try app.state("senses.2.heading") == Harness.copy.wiktionarySenses(in: .french))
         #expect(try app.state("senses.2.number") == 1)
-        #expect(try app.state("senses.2.explain") == "(Adjectif) Beau.")
+        #expect(try app.state("senses.2.explain") == "Beau.")
         #expect(try app.state("senses.2.note", as: String.self) == nil)
     }
 
@@ -78,7 +78,7 @@ import Testing
     @Test func anEnglishOnlyWordHasOneLineAndNoTags() throws {
         let app = try vietnamese()
         try app.search("nợ")
-        #expect(try app.state("senses.0.explain") == "(Nom) debt")
+        #expect(try app.state("senses.0.explain") == "debt")
         #expect(try app.state("senses.0.heading", as: String.self) == nil)
         #expect(try app.state("alsoTranslated", as: String.self) == nil)
     }
@@ -113,9 +113,9 @@ import Testing
         try app.search("tham nhung")
         #expect(try app.state("word") == "tham nhũng")
         #expect(try app.state("translated") == "Tracassier et cupide")
-        #expect(try app.state("senses.0.explain") == "(Verbe) Tracassier et cupide.")
+        #expect(try app.state("senses.0.explain") == "Tracassier et cupide.")
         // La marque [EN] devient une langue, et un titre au-dessus de la partie.
-        #expect(try app.state("senses.1.explain") == "(Verbe) to be corrupt, to engage in corrupt practices")
+        #expect(try app.state("senses.1.explain") == "to be corrupt, to engage in corrupt practices")
         #expect(try app.state("senses.1.language") == "english")
         #expect(try app.state("senses.1.heading") == Harness.copy.wiktionarySenses(in: .english))
         #expect(try app.state("senses.1.number") == 1)

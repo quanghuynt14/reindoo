@@ -122,11 +122,42 @@ public struct Copy: Equatable, Sendable {
         "\(wiktionarySenses) · \(languageInline(language))"
     }
     /// Au-dessus des puces qui montrent ou cachent une langue de glose.
-    public var glossesIn: String { pick("Meanings in", "Sens en", "Nghĩa bằng") }
-    public var glossesHint: String {
-        pick("Tap to show or hide. Touch and hold, then slide, to reorder.",
-             "Toucher pour montrer ou cacher. Maintenir puis glisser pour changer l'ordre.",
-             "Chạm để hiện hoặc ẩn. Giữ rồi kéo để đổi thứ tự.")
+    /// Le choix des langues de sens, en tête de l'entrée : les deux, ou une.
+    public var bothLanguages: String { pick("Both", "Les deux", "Cả hai") }
+
+    /// La catégorie d'un sens, dans la langue de l'interface. Le lexique
+    /// l'écrit en vietnamien (« Danh từ ») ou en français (« Nom commun ») :
+    /// un francophone qui lit « Danh từ » au-dessus d'« Échelle » ne sait pas
+    /// que c'est un nom. Une catégorie inconnue rend nil et reste dans le sens.
+    public func partOfSpeech(_ raw: String) -> String? {
+        let labels: [(names: Set<String>, english: String, french: String, vietnamese: String)] = [
+            (["Danh từ", "Nom", "Nom commun"], "Noun", "Nom", "Danh từ"),
+            (["Danh từ riêng", "Nom propre"], "Proper noun", "Nom propre", "Danh từ riêng"),
+            (["Động từ", "Verbe"], "Verb", "Verbe", "Động từ"),
+            (["Ngoại động từ"], "Transitive verb", "Verbe transitif", "Ngoại động từ"),
+            (["Nội động từ"], "Intransitive verb", "Verbe intransitif", "Nội động từ"),
+            (["Động từ phản thân"], "Reflexive verb", "Verbe pronominal", "Động từ phản thân"),
+            (["Trợ động từ"], "Auxiliary verb", "Auxiliaire", "Trợ động từ"),
+            (["Tính từ", "Adjectif"], "Adjective", "Adjectif", "Tính từ"),
+            (["Phó từ", "Adverbe"], "Adverb", "Adverbe", "Phó từ"),
+            (["Đại từ", "Pronom"], "Pronoun", "Pronom", "Đại từ"),
+            (["Giới từ", "Préposition"], "Preposition", "Préposition", "Giới từ"),
+            (["Liên từ", "Conjonction"], "Conjunction", "Conjonction", "Liên từ"),
+            (["Thán từ", "Interjection"], "Interjection", "Interjection", "Thán từ"),
+            (["Từ viết tắt"], "Abbreviation", "Abréviation", "Từ viết tắt"),
+            (["Particule"], "Particle", "Particule", "Trợ từ"),
+            (["Classificateur"], "Classifier", "Classificateur", "Loại từ"),
+            (["Locution"], "Phrase", "Locution", "Cụm từ"),
+            (["Thành ngữ"], "Idiom", "Expression", "Thành ngữ"),
+            (["Tục ngữ", "Proverbe"], "Proverb", "Proverbe", "Tục ngữ"),
+            (["Số từ", "Numéral"], "Numeral", "Numéral", "Số từ"),
+            (["Từ hạn định", "Déterminant"], "Determiner", "Déterminant", "Từ hạn định"),
+            (["Mạo từ"], "Article", "Article", "Mạo từ"),
+            (["Tiền tố", "Préfixe"], "Prefix", "Préfixe", "Tiền tố"),
+            (["Hậu tố", "Suffixe"], "Suffix", "Suffixe", "Hậu tố"),
+        ]
+        guard let label = labels.first(where: { $0.names.contains(raw) }) else { return nil }
+        return pick(label.english, label.french, label.vietnamese)
     }
     /// L'étiquette courte devant une ligne de glose : « EN », « FR », « VI ».
     /// Un code, pas un mot : il se lit pareil dans les trois interfaces.
