@@ -53,7 +53,9 @@ struct Launch {
         // `-scene snow-pines` : le décor du reel, pour le photographier.
         if let scene = argument("-scene") { try? session.perform("setScene", input: json(["name": scene])) }
         // `-position 5` : fait défiler le reel carte par carte, comme un doigt.
-        if let action = argument("-do") { try? session.perform(action, input: nil) }
+        // `-do moveGloss -doInput '{"name":"english","to":0}'` : une action qui
+        // prend une entrée.
+        if let action = argument("-do") { try? session.perform(action, input: argument("-doInput").map { Data($0.utf8) }) }
         // `-answer knew|forgot` : la réponse sur la carte à l'écran, après `-do reveal`.
         if let answer = argument("-answer") { try? session.perform("answer", input: json(["name": answer])) }
         #endif

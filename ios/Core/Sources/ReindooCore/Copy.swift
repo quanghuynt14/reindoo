@@ -123,6 +123,11 @@ public struct Copy: Equatable, Sendable {
     }
     /// Au-dessus des puces qui montrent ou cachent une langue de glose.
     public var glossesIn: String { pick("Meanings in", "Sens en", "Nghĩa bằng") }
+    public var glossesHint: String {
+        pick("Tap to show or hide. Touch and hold, then slide, to reorder.",
+             "Toucher pour montrer ou cacher. Maintenir puis glisser pour changer l'ordre.",
+             "Chạm để hiện hoặc ẩn. Giữ rồi kéo để đổi thứ tự.")
+    }
     /// L'étiquette courte devant une ligne de glose : « EN », « FR », « VI ».
     /// Un code, pas un mot : il se lit pareil dans les trois interfaces.
     public func languageTag(_ language: Language) -> String {

@@ -101,33 +101,15 @@ struct EntryView: View {
                 }
                 .accessibilityIdentifier("entry.alsoTranslated")
             }
-            // Les langues de glose, à montrer ou cacher. Le choix vaut pour
-            // tous les mots de cette langue.
+            // Les langues de sens : toucher montre ou cache, maintenir puis
+            // glisser change l'ordre. Le choix vaut pour tout le dictionnaire.
             if !state.glosses.isEmpty {
-                HStack(spacing: 8) {
-                    Text(state.glossesTitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    ForEach(state.glosses, id: \.language) { option in
-                        Button {
-                            model.send(.toggleGloss(option.language))
-                        } label: {
-                            Label(option.tag, systemImage: option.isShown ? "checkmark" : "plus")
-                                .font(.caption.weight(.semibold))
-                                .labelStyle(.titleAndIcon)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .foregroundStyle(option.isShown ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                                .background(option.isShown ? AnyShapeStyle(.tint.opacity(0.12)) : AnyShapeStyle(.quaternary.opacity(0.5)), in: .capsule)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(option.label)
-                        .accessibilityAddTraits(option.isShown ? .isSelected : [])
-                        .accessibilityIdentifier("entry.gloss.\(option.language.rawValue)")
-                    }
+                GlossChips(title: state.glossesTitle, hint: state.glossesHint, options: state.glosses) {
+                    model.send(.toggleGloss($0))
+                } move: {
+                    model.send(.moveGloss($0, to: $1))
                 }
                 .padding(.top, 4)
-                .sensoryFeedback(.selection, trigger: state.glosses)
             }
         }
 
@@ -164,10 +146,10 @@ struct EntryView: View {
                         Text(sense.explain)
                             .font(Theme.entryBody)
                             .textSelection(.enabled)
-                        if let english = sense.english {
+                        if let also = sense.also, let tag = sense.alsoTag {
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                LanguageTag(sense.englishTag)
-                                Text(english)
+                                LanguageTag(tag)
+                                Text(also)
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                     .textSelection(.enabled)
@@ -327,5 +309,104 @@ private struct LanguageTag: View {
             .padding(.vertical, 1)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(.tertiary, lineWidth: 1))
             .accessibilityHidden(true)
+    }
+}
+
+/// Les puces des langues de sens. Toucher : montrer ou cacher. Maintenir,
+/// puis glisser de côté : la langue change de place. La puce suit le doigt ;
+/// au lâcher, elle prend la place la plus proche.
+private struct GlossChips: View {
+    let title: String
+    let hint: String
+    let options: [EntryViewModel.GlossOption]
+    let toggle: (Language) -> Void
+    let move: (Language, Int) -> Void
+
+    @State private var dragged: Language?
+    @State private var offset: CGFloat = 0
+    @State private var widths: [Language: CGFloat] = [:]
+    private let spacing: CGFloat = 8
+
+    var body: some View {
+        HStack(spacing: spacing) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            ForEach(Array(options.enumerated()), id: \.element.language) { index, option in
+                chip(option)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { widths[option.language] = $0 }
+                    .offset(x: dragged == option.language ? offset : 0)
+                    .scaleEffect(dragged == option.language ? 1.08 : 1)
+                    .shadow(color: .black.opacity(dragged == option.language ? 0.15 : 0), radius: 6, y: 2)
+                    .zIndex(dragged == option.language ? 1 : 0)
+                    .gesture(
+                        LongPressGesture(minimumDuration: 0.3)
+                            .sequenced(before: DragGesture(minimumDistance: 0))
+                            .onChanged { value in
+                                guard case .second(true, let drag) = value else { return }
+                                if dragged == nil { withAnimation(.snappy) { dragged = option.language } }
+                                offset = drag?.translation.width ?? 0
+                            }
+                            .onEnded { _ in
+                                let target = place(of: index)
+                                withAnimation(.snappy) {
+                                    if target != index { move(option.language, target) }
+                                    dragged = nil
+                                    offset = 0
+                                }
+                            }
+                    )
+                    .accessibilityHint(hint)
+                    .accessibilityActions {
+                        if index > 0 {
+                            Button("←") { move(option.language, index - 1) }
+                        }
+                        if index < options.count - 1 {
+                            Button("→") { move(option.language, index + 1) }
+                        }
+                    }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: options)
+        .sensoryFeedback(.impact(weight: .light), trigger: dragged) { _, new in new != nil }
+    }
+
+    /// La place où la puce tombe : on compte les voisines qu'elle a passées
+    /// de plus de la moitié.
+    private func place(of index: Int) -> Int {
+        var target = index
+        var left = offset
+        while left > 0, target < options.count - 1 {
+            let width = (widths[options[target + 1].language] ?? 60) + spacing
+            guard left > width / 2 else { break }
+            left -= width
+            target += 1
+        }
+        while left < 0, target > 0 {
+            let width = (widths[options[target - 1].language] ?? 60) + spacing
+            guard -left > width / 2 else { break }
+            left += width
+            target -= 1
+        }
+        return target
+    }
+
+    /// Pas un `Button` : il garderait le toucher pour lui, et le maintien
+    /// puis le glissé n'arriveraient pas jusqu'au geste de la rangée.
+    private func chip(_ option: EntryViewModel.GlossOption) -> some View {
+        Label(option.tag, systemImage: option.isShown ? "checkmark" : "plus")
+            .font(.caption.weight(.semibold))
+            .labelStyle(.titleAndIcon)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .foregroundStyle(option.isShown ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .background(option.isShown ? AnyShapeStyle(.tint.opacity(0.12)) : AnyShapeStyle(.quaternary.opacity(0.5)), in: .capsule)
+            .contentShape(.capsule)
+            .onTapGesture { toggle(option.language) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(option.label)
+            .accessibilityAddTraits(option.isShown ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { toggle(option.language) }
+            .accessibilityIdentifier("entry.gloss.\(option.language.rawValue)")
     }
 }

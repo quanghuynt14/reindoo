@@ -896,6 +896,44 @@ import Testing
         #expect(try app.state("translated") == "beautiful, pretty")
     }
 
+    @Test func movingALanguageFirstHoldsForEveryEntry() throws {
+        let app = try Harness()
+        try app.search("aller")
+        try app.do("moveGloss", #"{"name":"english","to":0}"#)
+        #expect(try app.state("glosses.0.language") == "english")
+        #expect(try app.state("translatedTag") == "EN")
+        #expect(try app.state("translated") == "to go / to be")
+        #expect(try app.state("alsoTranslatedTag") == "VI")
+        #expect(try app.state("senses.0.language") == "english")
+
+        // Un mot vietnamien suit le même ordre : l'anglais passe devant le
+        // français, et le sens reindoo se lit en anglais, le français dessous.
+        try app.do("back")
+        try app.do("setLanguage", #"{"name":"vietnamese"}"#)
+        try app.search("đẹp")
+        #expect(try app.state("glosses.0.language") == "english")
+        #expect(try app.state("senses.0.explain") == "(Adjectif) beautiful, pretty")
+        #expect(try app.state("senses.0.alsoTag") == "FR")
+        #expect(try app.state("senses.0.also", as: String.self) != nil)
+        #expect(try app.state("senses.0.note", as: String.self) != nil)
+        #expect(try app.state("translatedTag") == "EN")
+    }
+
+    @Test func showingALanguageShownForLackOfAnotherKeepsBoth() throws {
+        let app = try Harness()
+        try app.search("aller")
+        try app.do("toggleGloss", #"{"name":"vietnamese"}"#)
+        try app.do("toggleGloss", #"{"name":"vietnamese"}"#)
+        #expect(try app.state("glosses.0.isShown") == true)
+        #expect(try app.state("glosses.1.isShown") == true)
+    }
+
+    @Test func theTopLineDropsNestedAsides() {
+        #expect(Text.withoutAsides("Thang ((nghĩa đen) & (nghĩa bóng))") == "Thang")
+        #expect(Text.withoutAsides("Échelle / Escalader (un bâtiment)") == "Échelle / Escalader")
+        #expect(Text.withoutAsides("(vieux)") == "(vieux)")
+    }
+
     @Test func anEntryInOneLanguageHasNoChoice() throws {
         let app = try Harness()
         try app.search("venir")

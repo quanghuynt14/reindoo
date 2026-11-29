@@ -40,6 +40,10 @@ enum Input {
     struct Text: Decodable { var text: String }
     struct Word: Decodable { var word: String }
     struct Name: Decodable { var name: String }
+    struct Move: Decodable {
+        var name: String
+        var to: Int
+    }
     struct Target: Decodable {
         var word: String
         var language: Language

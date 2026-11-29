@@ -24,7 +24,7 @@ import Testing
         // « an » existe tel quel, mais « ăn » est bien plus courant.
         try app.search("an")
         #expect(try app.state("word") == "ăn")
-        #expect(try app.state("translated") == "Manger / Bénéficier (d’un avantage) / Valoir")
+        #expect(try app.state("translated") == "Manger / Bénéficier / Valoir")
         #expect(try app.state("alsoFrom") == ["an", "án"])
         #expect(try app.state("matchedNote", as: String.self) == nil, "sans accents, ce n'est pas « une forme de »")
 
@@ -63,8 +63,8 @@ import Testing
     @Test func aReindooSenseCarriesItsEnglishAndTheTopShowsBothLanguages() throws {
         let app = try vietnamese()
         try app.search("đẹp")
-        #expect(try app.state("senses.0.english") == "beautiful, pretty")
-        #expect(try app.state("senses.0.englishTag") == "EN")
+        #expect(try app.state("senses.0.also") == "beautiful, pretty")
+        #expect(try app.state("senses.0.alsoTag") == "EN")
         #expect(try app.state("senses.1.english", as: String.self) == nil)
         #expect(try app.state("translatedTag") == "FR")
         // L'anglais des sens reindoo passe avant celui du Wiktionnaire.
