@@ -114,15 +114,15 @@ public struct Copy: Equatable, Sendable {
     public var synonyms: String { pick("Synonyms", "Synonymes", "Đồng nghĩa") }
     public var antonyms: String { pick("Antonyms", "Antonymes", "Trái nghĩa") }
     public var derived: String { pick("Derived words", "Dérivés", "Từ phái sinh") }
-    /// Au-dessus des sens écrits pour l'app, puis de ceux du Wiktionnaire.
-    public var ownSenses: String { "Reindoo" }
-    public var wiktionarySenses: String { pick("From Wiktionary", "Du Wiktionnaire", "Từ Wiktionary") }
-    /// Quand l'entrée mêle deux langues de glose, chaque partie dit la sienne.
-    public func wiktionarySenses(in language: Language) -> String {
-        "\(wiktionarySenses) · \(languageInline(language))"
-    }
-    /// Au-dessus des puces qui montrent ou cachent une langue de glose.
-    /// Le choix des langues de sens, en tête de l'entrée : les deux, ou une.
+    /// Quand l'entrée lit deux langues de sens, chacune a son titre : son
+    /// nom, rien d'autre. D'où vient le sens ne sert pas à qui le lit.
+    public func sensesHeading(_ language: Language) -> String { languageInline(language) }
+    /// Le menu de la page Dictionnaire : où chercher, et dans quelle langue
+    /// lire les sens.
+    public var dictionarySettings: String { pick("Settings", "Réglages", "Cài đặt") }
+    public var searchIn: String { pick("Search in", "Chercher dans", "Tra trong") }
+    public var meaningsIn: String { pick("Meanings in", "Sens en", "Nghĩa bằng") }
+    /// Les deux langues de sens d'un mot.
     public var bothLanguages: String { pick("Both", "Les deux", "Cả hai") }
 
     /// La catégorie d'un sens, dans la langue de l'interface. Le lexique

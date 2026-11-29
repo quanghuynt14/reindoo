@@ -34,19 +34,19 @@ import Testing
         #expect(try app.state("word") == "án")
     }
 
-    @Test func reindooSensesComeFirstAndWiktionaryFollowsUnderItsOwnTitle() throws {
+    @Test func reindooSensesComeFirstAndWiktionaryFollowsInTheSameLanguage() throws {
         let app = try vietnamese()
         try app.search("đẹp")
         #expect(try app.state("translated") == "beau, joli / bon")
-        #expect(try app.state("senses.0.heading") == Harness.copy.ownSenses)
+        #expect(try app.state("senses.0.heading") == Harness.copy.sensesHeading(.french))
         #expect(try app.state("senses.0.number") == 1)
         #expect(try app.state("senses.0.note") == "Pour un homme, on dit plutôt « đẹp trai ».")
         #expect(try app.state("senses.0.examples.0.targetTranslation") == "Elle est très belle.")
         #expect(try app.state("senses.1.heading", as: String.self) == nil)
         #expect(try app.state("senses.1.explain") == "[familier] bon, réussi")
-        // Le Wiktionnaire suit, tel quel, et ses numéros repartent de 1.
-        #expect(try app.state("senses.2.heading") == Harness.copy.wiktionarySenses(in: .french))
-        #expect(try app.state("senses.2.number") == 1)
+        // Le Wiktionnaire suit, tel quel, sans titre : même langue, mêmes numéros.
+        #expect(try app.state("senses.2.heading", as: String.self) == nil)
+        #expect(try app.state("senses.2.number") == 3)
         #expect(try app.state("senses.2.explain") == "Beau.")
         #expect(try app.state("senses.2.note", as: String.self) == nil)
     }
@@ -71,7 +71,7 @@ import Testing
         #expect(try app.state("alsoTranslated") == "beautiful, pretty")
         #expect(try app.state("alsoTranslatedTag") == "EN")
         // Les deux sens anglais du Wiktionnaire ferment la marche, sous leur titre.
-        #expect(try app.state("senses.3.heading") == Harness.copy.wiktionarySenses(in: .english))
+        #expect(try app.state("senses.3.heading") == Harness.copy.sensesHeading(.english))
         #expect(try app.state("senses.3.language") == "english")
     }
 
@@ -117,7 +117,7 @@ import Testing
         // La marque [EN] devient une langue, et un titre au-dessus de la partie.
         #expect(try app.state("senses.1.explain") == "to be corrupt, to engage in corrupt practices")
         #expect(try app.state("senses.1.language") == "english")
-        #expect(try app.state("senses.1.heading") == Harness.copy.wiktionarySenses(in: .english))
+        #expect(try app.state("senses.1.heading") == Harness.copy.sensesHeading(.english))
         #expect(try app.state("senses.1.number") == 1)
         #expect(try app.state("alsoTranslated") == "to be corrupt, to engage in corrupt practices / corruption")
         #expect(try app.state("senses.2.examples.0.targetTranslation") == "to fight corruption")

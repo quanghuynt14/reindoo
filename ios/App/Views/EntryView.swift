@@ -101,24 +101,6 @@ struct EntryView: View {
                 }
                 .accessibilityIdentifier("entry.alsoTranslated")
             }
-            // Les langues de sens : les deux, ou une seule. Un contrôle que
-            // tout iPhone connaît ; le choix vaut pour tout le dictionnaire.
-            if !state.views.isEmpty {
-                Picker(selection: Binding(
-                    get: { state.views.first(where: \.isSelected)?.id ?? "both" },
-                    set: { model.send(.showLanguages(Language(rawValue: $0))) }
-                )) {
-                    ForEach(state.views, id: \.id) { option in
-                        Text(option.label).tag(option.id)
-                    }
-                } label: {
-                    EmptyView()
-                }
-                .pickerStyle(.segmented)
-                .padding(.top, 10)
-                .accessibilityIdentifier("entry.languages")
-                .sensoryFeedback(.selection, trigger: state.views)
-            }
         }
 
         if state.matchedNote != nil || !state.alsoFrom.isEmpty {

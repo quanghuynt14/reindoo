@@ -12,6 +12,13 @@ public final class SearchViewModel: Introspectable {
         /// chercher était un pas de trop pour qui apprend les trois.
         public var language: Language?
         public var languages: [LanguageOption] = []
+        /// Le menu réglages de la page : où chercher, puis la langue des
+        /// sens — les deux, ou une seule. Ce second choix vaut pour chaque
+        /// mot ouvert ; il n'encombre plus l'entrée.
+        public var settingsTitle = ""
+        public var searchInTitle = ""
+        public var meaningsTitle = ""
+        public var meanings: [LanguageOption] = []
         public var prompt = ""
         /// Ce que l'utilisateur peut compléter. Vide quand le champ l'est.
         public var completions: [Row] = []
@@ -22,7 +29,8 @@ public final class SearchViewModel: Introspectable {
         public var emptyMessage: String?
     }
 
-    /// `language` absent : « Toutes les langues ».
+    /// `language` absent : « Toutes les langues », ou, pour les sens, « Les
+    /// deux ».
     public struct LanguageOption: Codable, Equatable, Sendable {
         public var language: Language?
         public var label: String
@@ -43,6 +51,8 @@ public final class SearchViewModel: Introspectable {
         case appear
         case setQuery(String)
         case setLanguage(Language?)
+        /// Lire les sens dans les deux langues (nil), ou une seule.
+        case showLanguages(Language?)
         case submit
         case open(String, Language?)
         case clear
@@ -63,6 +73,9 @@ public final class SearchViewModel: Introspectable {
         self.copy = copy
         self.open = open
         state.recentsTitle = copy.recents
+        state.settingsTitle = copy.dictionarySettings
+        state.searchInTitle = copy.searchIn
+        state.meaningsTitle = copy.meaningsIn
         refresh()
     }
 
@@ -74,6 +87,8 @@ public final class SearchViewModel: Introspectable {
             state.query = text
         case .setLanguage(let language):
             state.language = language
+        case .showLanguages(let language):
+            EntryViewModel.showLanguages(language, user: user)
         case .clear:
             state.query = ""
         case .submit:
@@ -108,6 +123,11 @@ public final class SearchViewModel: Introspectable {
             + Language.allCases.map {
                 LanguageOption(language: $0, label: copy.languageShort($0), isSelected: $0 == language)
             }
+        let viewed = EntryViewModel.viewed(user)
+        state.meanings = [LanguageOption(language: nil, label: copy.bothLanguages, isSelected: viewed == nil)]
+            + EntryViewModel.menuOrder.map {
+                LanguageOption(language: $0, label: copy.languageShort($0), isSelected: $0 == viewed)
+            }
         let keys: [WordKey]
         if let language {
             keys = ((try? lexicon.completions(for: state.query, in: language)) ?? []).map { WordKey(language, $0) }
@@ -138,7 +158,7 @@ public final class SearchViewModel: Introspectable {
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
     public var nodeActions: [(name: String, input: String)] {
-        [("appear", ""), ("setQuery", "{text}"), ("setLanguage", "{name: all|french|english|vietnamese}"), ("submit", ""), ("open", "{word, language?}"), ("clear", "")]
+        [("appear", ""), ("setQuery", "{text}"), ("setLanguage", "{name: all|french|english|vietnamese}"), ("showLanguages", "{name: both|french|english|vietnamese}"), ("submit", ""), ("open", "{word, language?}"), ("clear", "")]
     }
 
     public func perform(_ action: String, input: Data?) throws -> Bool {
@@ -154,6 +174,12 @@ public final class SearchViewModel: Introspectable {
             } else {
                 throw IntrospectionError.badInput(action: action, expected: "{name: all|french|english|vietnamese}")
             }
+        case "showLanguages":
+            let name = try Input.decode(Input.Name.self, input, action: action, expected: "{name}").name
+            guard name == "both" || Language(rawValue: name) != nil else {
+                throw IntrospectionError.badInput(action: action, expected: "{name: both|french|english|vietnamese}")
+            }
+            send(.showLanguages(Language(rawValue: name)))
         case "submit": send(.submit)
         case "open":
             let word = try Input.decode(Input.Word.self, input, action: action, expected: "{word}").word

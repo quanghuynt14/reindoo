@@ -47,8 +47,8 @@ import Testing
         #expect(try app.state("translatedTag") == "VI")
         #expect(try app.state("alsoTranslated") == "to go / to be")
         #expect(try app.state("alsoTranslatedTag") == "EN")
-        #expect(try app.state("senses.0.heading") == Harness.copy.wiktionarySenses(in: .vietnamese))
-        #expect(try app.state("senses.2.heading") == Harness.copy.wiktionarySenses(in: .english))
+        #expect(try app.state("senses.0.heading") == Harness.copy.sensesHeading(.vietnamese))
+        #expect(try app.state("senses.2.heading") == Harness.copy.sensesHeading(.english))
         #expect(try app.state("senses.2.explain") == "to go; to move")
         #expect(try app.state("senses.2.number") == 1)
         #expect(try app.state("senses.2.examples.0.targetTranslation") == "I'm going to Paris.")
@@ -767,7 +767,7 @@ import Testing
 @Suite struct Protocol {
     @Test func unknownActionsAreRefusedAndTheAvailableOnesListed() throws {
         let app = try Harness()
-        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "setLanguage", "submit", "open", "clear", "selectTab", "back"])) {
+        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "setLanguage", "showLanguages", "submit", "open", "clear", "selectTab", "back"])) {
             try app.do("toggleStar")
         }
         #expect(throws: IntrospectionError.badInput(action: "setQuery", expected: "{text}")) {
@@ -851,24 +851,28 @@ import Testing
     }
 }
 
-/// Choisir les langues de sens : les deux, ou une seule.
+/// Choisir les langues de sens : les deux, ou une seule. Le choix se fait
+/// dans le menu de la page Dictionnaire, et vaut pour chaque mot.
 @MainActor
 @Suite struct MeaningLanguages {
     @Test func bothLanguagesShowByDefault() throws {
         let app = try Harness()
+        let meanings = try app.state("meanings", as: [[String: Any]].self) ?? []
+        #expect(meanings.compactMap { $0["label"] as? String } == [
+            Harness.copy.bothLanguages, Harness.copy.languageShort(.vietnamese),
+            Harness.copy.languageShort(.french), Harness.copy.languageShort(.english),
+        ])
+        #expect(try app.state("meanings.0.isSelected") == true)
+        #expect(try app.state("meaningsTitle") == Harness.copy.meaningsIn)
         try app.search("aller")
-        let views = try app.state("views", as: [[String: Any]].self) ?? []
-        #expect(views.compactMap { $0["id"] as? String } == ["both", "vietnamese", "english"])
-        #expect(try app.state("views.0.isSelected") == true)
-        #expect(try app.state("views.0.label") == Harness.copy.bothLanguages)
         #expect(try app.state("alsoTranslated") == "to go / to be")
     }
 
     @Test func oneLanguageAloneHoldsForEveryWord() throws {
         let app = try Harness()
-        try app.search("aller")
         try app.do("showLanguages", #"{"name":"english"}"#)
-        #expect(try app.state("views.2.isSelected") == true)
+        #expect(try app.state("meanings.3.isSelected") == true)
+        try app.search("aller")
         #expect(try app.state("translated") == "to go / to be")
         #expect(try app.state("translatedTag") == "EN")
         #expect(try app.state("alsoTranslated", as: String.self) == nil)
@@ -881,19 +885,20 @@ import Testing
         try app.search("đẹp")
         #expect(try app.state("senses.0.explain") == "beautiful, pretty")
         #expect(try app.state("senses.0.note", as: String.self) == nil)
-        #expect(try app.state("senses.0.heading") == Harness.copy.ownSenses)
+        #expect(try app.state("senses.0.heading", as: String.self) == nil)
     }
 
     @Test func theLanguageChosenAloneComesFirstInBoth() throws {
         let app = try Harness()
-        try app.search("aller")
         try app.do("showLanguages", #"{"name":"english"}"#)
         try app.do("showLanguages", #"{"name":"both"}"#)
+        // Le menu, lui, ne bouge pas.
+        #expect(try app.state("meanings.1.language") == "vietnamese")
+        try app.search("aller")
         #expect(try app.state("translatedTag") == "EN")
         #expect(try app.state("alsoTranslatedTag") == "VI")
         #expect(try app.state("senses.0.language") == "english")
-        // Les segments, eux, ne bougent pas.
-        #expect(try app.state("views.1.id") == "vietnamese")
+        #expect(try app.state("senses.0.heading") == Harness.copy.sensesHeading(.english))
 
         // Un mot vietnamien : l'anglais devant, le sens reindoo en anglais,
         // le français dessous.
@@ -907,14 +912,18 @@ import Testing
 
     @Test func aLanguageTheWordLacksFallsBackToBoth() throws {
         let app = try Harness()
-        try app.do("setLanguage", #"{"name":"vietnamese"}"#)
-        try app.search("đẹp")
         try app.do("showLanguages", #"{"name":"french"}"#)
-        try app.do("back")
         try app.do("setLanguage", #"{"name":"french"}"#)
         try app.search("aller")
-        #expect(try app.state("views.0.isSelected") == true)
         #expect(try app.state("alsoTranslated", as: String.self) != nil)
+    }
+
+    @Test func theHeadingNamesTheLanguageNotTheSource() throws {
+        let app = try Harness()
+        try app.search("aller")
+        let headings = (try app.state("senses", as: [[String: Any]].self) ?? []).compactMap { $0["heading"] as? String }
+        #expect(headings == [Harness.copy.sensesHeading(.vietnamese), Harness.copy.sensesHeading(.english)])
+        #expect(Copy(.french).sensesHeading(.english) == "anglais")
     }
 
     @Test func theCategoryStandsAboveTheSenseInTheInterfaceLanguage() throws {
@@ -933,12 +942,6 @@ import Testing
         #expect(Text.withoutAsides("Thang ((nghĩa đen) & (nghĩa bóng))") == "Thang")
         #expect(Text.withoutAsides("Échelle / Escalader (un bâtiment)") == "Échelle / Escalader")
         #expect(Text.withoutAsides("(vieux)") == "(vieux)")
-    }
-
-    @Test func anEntryInOneLanguageHasNoChoice() throws {
-        let app = try Harness()
-        try app.search("venir")
-        #expect(try app.state("views") == [Any]() as NSArray)
     }
 }
 

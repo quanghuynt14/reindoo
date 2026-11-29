@@ -15,8 +15,8 @@ struct SearchView: View {
                 }
             } else if !state.recents.isEmpty {
                 Section(state.recentsTitle) {
-                    ForEach(state.recents, id: \.self) { row in
-                        SearchRow(row: row) { model.send(.open(row.word, row.language)) }
+                        ForEach(state.recents, id: \.self) { row in
+                            SearchRow(row: row) { model.send(.open(row.word, row.language)) }
                     }
                 }
             }
@@ -39,24 +39,42 @@ struct SearchView: View {
         )
         .toolbar {
             HerdToolbarItem()
-            // Toujours visible : la langue change le sens de tout l'écran.
+            // Un seul bouton réglages : où chercher, et la langue des sens.
+            // L'invite du champ dit déjà où l'on cherche.
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Picker(title, selection: Binding(get: { state.language }, set: { model.send(.setLanguage($0)) })) {
-                        ForEach(state.languages, id: \.language) { option in
-                            Text(option.label).tag(option.language)
+                    Section(state.searchInTitle) {
+                        Picker(state.searchInTitle, selection: Binding(get: { state.language }, set: { model.send(.setLanguage($0)) })) {
+                            ForEach(state.languages, id: \.language) { option in
+                                Text(option.label).tag(option.language)
+                            }
                         }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    }
+                    Section(state.meaningsTitle) {
+                        Picker(state.meaningsTitle, selection: Binding(
+                            get: { state.meanings.first(where: \.isSelected)?.language },
+                            set: { model.send(.showLanguages($0)) }
+                        )) {
+                            ForEach(state.meanings, id: \.language) { option in
+                                Text(option.label).tag(option.language)
+                            }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
                     }
                 } label: {
-                    Text(state.languages.first(where: \.isSelected)?.label ?? "")
-                        .fixedSize()
+                    Label(state.settingsTitle, systemImage: "slider.horizontal.3")
                 }
+                .accessibilityIdentifier("search.settings")
             }
         }
         .onSubmit(of: .search) { model.send(.submit) }
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
         .sensoryFeedback(.selection, trigger: state.language)
+        .sensoryFeedback(.selection, trigger: state.meanings)
         .onAppear { model.send(.appear) }
     }
 }

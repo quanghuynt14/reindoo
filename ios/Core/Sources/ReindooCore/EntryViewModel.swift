@@ -22,10 +22,6 @@ public final class EntryViewModel: Introspectable, Identifiable {
         public var translatedTag: String?
         public var alsoTranslated: String?
         public var alsoTranslatedTag: String?
-        /// Les langues de sens à lire : « Les deux », puis chacune seule. Un
-        /// contrôle segmenté, que tout iPhone connaît ; vide quand l'entrée
-        /// n'a qu'une langue. Le choix vaut pour tout le dictionnaire.
-        public var views: [ViewOption] = []
         /// « allions » est une forme de « aller ».
         public var matchedNote: String?
         public var alsoFromTitle = ""
@@ -59,20 +55,13 @@ public final class EntryViewModel: Introspectable, Identifiable {
         public var translated: String
     }
 
-    public struct ViewOption: Codable, Equatable, Sendable {
-        /// « both », ou la langue.
-        public var id: String
-        public var label: String
-        public var isSelected: Bool
-    }
-
     public struct SenseState: Codable, Equatable, Sendable {
         /// Sa place dans l'entrée, de 0 : les numéros recommencent à 1 sous
-        /// le titre du Wiktionnaire, l'index, lui, ne se répète pas.
+        /// chaque langue, l'index, lui, ne se répète pas.
         public var index: Int
         public var number: Int
-        /// Le titre à poser au-dessus de ce sens, quand une partie commence :
-        /// les sens reindoo d'abord, ceux du Wiktionnaire ensuite.
+        /// Le nom de la langue, au-dessus du premier sens de chacune, quand
+        /// l'entrée en montre deux.
         public var heading: String?
         /// La langue de la glose : la marque [EN] ou [FR] est ôtée du texte
         /// et passe ici.
@@ -103,9 +92,6 @@ public final class EntryViewModel: Introspectable, Identifiable {
         /// Ouvrir la note pour retenir le mot, s'il en a une.
         case showMemo
         case hideMemo
-        /// Lire les deux langues de sens (nil), ou une seule. Celle qu'on
-        /// choisit passe devant : revenu aux deux, on la lit en premier.
-        case showLanguages(Language?)
     }
 
     public private(set) var state = State()
@@ -176,33 +162,42 @@ public final class EntryViewModel: Introspectable, Identifiable {
 
     /// Les trois langues, dans l'ordre choisi. Celles qui manquent au réglage
     /// suivent, dans l'ordre par défaut : vietnamien, français, anglais.
-    private var priority: [Language] {
-        let raw = (try? user.setting(Self.orderKey)) ?? nil
+    static func priority(_ user: UserStore) -> [Language] {
+        let raw = (try? user.setting(orderKey)) ?? nil
         var order = (raw ?? "").split(separator: ",").compactMap { Language(rawValue: String($0)) }
-        for language in Self.segmentOrder where !order.contains(language) {
+        for language in menuOrder where !order.contains(language) {
             order.append(language)
         }
         return order
     }
 
-    /// L'ordre des segments ne suit pas la priorité : un segment qui bouge
-    /// sous le doigt qu'on vient de lever, on ne le retrouve plus.
-    private static let segmentOrder: [Language] = [.vietnamese, .french, .english]
+    /// L'ordre du menu ne suit pas la priorité : un choix qui bouge sous le
+    /// doigt qu'on vient de lever, on ne le retrouve plus.
+    static let menuOrder: [Language] = [.vietnamese, .french, .english]
 
     /// La langue lue seule ; nil : les deux.
-    private var viewed: Language? {
-        let raw = (try? user.setting(Self.viewKey)) ?? nil
+    static func viewed(_ user: UserStore) -> Language? {
+        let raw = (try? user.setting(viewKey)) ?? nil
         return raw.flatMap { Language(rawValue: $0) }
+    }
+
+    /// Lire les deux langues de sens (nil), ou une seule. Celle qu'on choisit
+    /// passe devant : revenu aux deux, on la lit en premier.
+    static func showLanguages(_ language: Language?, user: UserStore) {
+        try? user.setSetting(viewKey, language?.rawValue ?? "both")
+        guard let language else { return }
+        let order = [language] + priority(user).filter { $0 != language }
+        try? user.setSetting(orderKey, order.map(\.rawValue).joined(separator: ","))
     }
 
     /// Les sens et la tête, selon les langues montrées.
     private func layout() {
         guard let entry else { return }
-        let order = priority.filter { $0 != entry.language }
+        let order = Self.priority(user).filter { $0 != entry.language }
         let available = Self.glosses(of: entry, copy: copy, order: order, hidden: []).languages
         // Une langue choisie que ce mot n'a pas (l'anglais, pour un mot
         // anglais) : on lit les deux.
-        let only = viewed.flatMap { available.count > 1 && available.contains($0) ? $0 : nil }
+        let only = Self.viewed(user).flatMap { available.count > 1 && available.contains($0) ? $0 : nil }
         let hidden = Set(available.filter { only != nil && $0 != only })
         let shown = Self.glosses(of: entry, copy: copy, order: order, hidden: hidden)
         state.senses = shown.senses
@@ -218,12 +213,6 @@ public final class EntryViewModel: Introspectable, Identifiable {
             // Une seule langue lue : l'étiquette dit laquelle.
             state.translatedTag = copy.languageTag(first.language)
         }
-        state.views = available.count > 1
-            ? [ViewOption(id: "both", label: copy.bothLanguages, isSelected: only == nil)]
-                + Self.segmentOrder.filter(available.contains).map {
-                    ViewOption(id: $0.rawValue, label: copy.languageShort($0), isSelected: only == $0)
-                }
-            : []
     }
 
     /// Les sens, rangés par langue dans l'ordre choisi ; dans une langue, ceux
@@ -286,12 +275,13 @@ public final class EntryViewModel: Introspectable, Identifiable {
         func group(_ part: Part) -> Int { rank(part.language) * 2 + (part.own ? 0 : 1) }
         // Tri stable : l'ordre des sens dans une partie ne bouge pas.
         let sorted = parts.enumerated().sorted { (group($0.element), $0.offset) < (group($1.element), $1.offset) }.map(\.element)
-        let many = Set(sorted.map(group)).count > 1
+        // Les titres et les numéros suivent la langue, pas la source.
+        let many = Set(sorted.map(\.language)).count > 1
 
         var number = 0
         var lastCategory: String?
         let senses = sorted.enumerated().map { index, part in
-            let starts = index == 0 || group(sorted[index - 1]) != group(part)
+            let starts = index == 0 || sorted[index - 1].language != part.language
             number = starts ? 1 : number + 1
             // « (Danh từ) Échelle. » : la catégorie sort du sens et se pose
             // au-dessus, une fois par suite de sens de même catégorie.
@@ -304,12 +294,11 @@ public final class EntryViewModel: Introspectable, Identifiable {
             } else {
                 lastCategory = nil
             }
-            let heading = part.own ? copy.ownSenses : copy.wiktionarySenses(in: part.language)
             // La note est écrite en français : elle part avec le français.
             let french = part.language == home || part.also?.language == home
             return SenseState(
                 index: index, number: number,
-                heading: many && starts ? heading : nil,
+                heading: many && starts ? copy.sensesHeading(part.language) : nil,
                 language: part.language, category: category, explain: explain,
                 also: part.also?.text, alsoTag: part.also.map { copy.languageTag($0.language) },
                 note: part.own && !french ? nil : part.sense.note,
@@ -384,17 +373,6 @@ public final class EntryViewModel: Introspectable, Identifiable {
             state.isMemoShown = true
         case .hideMemo:
             state.isMemoShown = false
-        case .showLanguages(let language):
-            let id = language?.rawValue ?? "both"
-            guard state.views.contains(where: { $0.id == id }) else { return }
-            try? user.setSetting(Self.viewKey, id)
-            if let language {
-                // Choisie seule, elle passe devant : c'est elle qu'on lit
-                // d'abord quand on revient aux deux.
-                let order = [language] + priority.filter { $0 != language }
-                try? user.setSetting(Self.orderKey, order.map(\.rawValue).joined(separator: ","))
-            }
-            layout()
         }
     }
 
@@ -403,7 +381,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
     public var nodeName: String { "entry" }
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
-    public var nodeActions: [(name: String, input: String)] { [("open", "{word}"), ("openElsewhere", "{name: french|english|vietnamese}"), ("like", ""), ("showMemo", ""), ("hideMemo", ""), ("showLanguages", "{name: both|french|english|vietnamese}")] }
+    public var nodeActions: [(name: String, input: String)] { [("open", "{word}"), ("openElsewhere", "{name: french|english|vietnamese}"), ("like", ""), ("showMemo", ""), ("hideMemo", "")] }
 
     public func perform(_ action: String, input: Data?) throws -> Bool {
         switch action {
@@ -417,12 +395,6 @@ public final class EntryViewModel: Introspectable, Identifiable {
         case "like": send(.like)
         case "showMemo": send(.showMemo)
         case "hideMemo": send(.hideMemo)
-        case "showLanguages":
-            let name = try Input.decode(Input.Name.self, input, action: action, expected: "{name}").name
-            guard name == "both" || Language(rawValue: name) != nil else {
-                throw IntrospectionError.badInput(action: action, expected: "{name: both|french|english|vietnamese}")
-            }
-            send(.showLanguages(Language(rawValue: name)))
         default: return false
         }
         return true
