@@ -55,7 +55,7 @@ struct Launch {
         // `-position 5` : fait défiler le reel carte par carte, comme un doigt.
         // `-do moveGloss -doInput '{"name":"english","to":0}'` : une action qui
         // prend une entrée.
-        if let action = argument("-do") { try? session.perform(action, input: argument("-doInput").map { Data($0.utf8) }) }
+        if let action = argument("-do") { try? session.perform(action, input: argument("-doInput")) }
         // `-answer knew|forgot` : la réponse sur la carte à l'écran, après `-do reveal`.
         if let answer = argument("-answer") { try? session.perform("answer", input: json(["name": answer])) }
         #endif
