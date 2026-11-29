@@ -10,7 +10,7 @@ import Testing
         #expect(try app.state("emptyMessage") == Harness.copy.searchEmpty)
 
         try app.do("setQuery", #"{"text":"all"}"#)
-        #expect(try app.state("completions") == ["aller", "allumer", "allée", "allier"])
+        #expect(try app.words("completions") == ["aller", "allumer", "allée", "allier"])
 
         // Valider ouvre ce qui est tapé, pas la première complétion.
         try app.do("submit")
@@ -114,11 +114,11 @@ import Testing
     @Test func completionsIgnoreAccentsAndPutTheExactWordFirst() throws {
         let app = try Harness()
         try app.do("setQuery", #"{"text":"ele"}"#)
-        #expect(try app.state("completions") == ["élève", "élever"])
+        #expect(try app.words("completions") == ["élève", "élever"])
         try app.do("setQuery", #"{"text":"allier"}"#)
-        #expect(try app.state("completions") == ["allier"])
+        #expect(try app.words("completions") == ["allier"])
         try app.do("clear")
-        #expect(try app.state("completions") == [String]())
+        #expect(try app.words("completions") == [String]())
     }
 
     @Test func languagesDoNotLeakIntoEachOther() throws {
@@ -162,7 +162,7 @@ import Testing
 
         // Pas d'historique pour un mot qui n'existe pas.
         try app.do("back")
-        #expect(try app.state("recents") == [String]())
+        #expect(try app.words("recents") == [String]())
         #expect(try app.appState("pendingChanges") == 0)
     }
 
@@ -204,12 +204,12 @@ import Testing
             try app.search(word)
             try app.do("back")
         }
-        #expect(try app.state("recents") == ["aller", "venir"])
+        #expect(try app.words("recents") == ["aller", "venir"])
         #expect(try app.state("emptyMessage", as: String.self) == nil)
 
         // Les récents suivent la langue choisie.
         try app.do("setLanguage", #"{"name":"english"}"#)
-        #expect(try app.state("recents") == [String]())
+        #expect(try app.words("recents") == [String]())
     }
 
     @Test func historyListsEveryWordAndForgetsOnRequest() throws {
@@ -232,7 +232,7 @@ import Testing
 
     @Test func aReturningUserFindsTheirWords() throws {
         let app = try Harness(.returning)
-        #expect(try app.state("recents") == ["aller", "venir", "élève"])
+        #expect(try app.words("recents") == ["aller", "venir", "élève"])
 
         try app.do("selectTab", #"{"name":"history"}"#)
         #expect(try app.state("items.0.word") == "aller")
@@ -773,7 +773,7 @@ import Testing
         #expect(throws: IntrospectionError.badInput(action: "setQuery", expected: "{text}")) {
             try app.do("setQuery", #"{"word":"x"}"#)
         }
-        #expect(throws: IntrospectionError.badInput(action: "setLanguage", expected: "{name: french|english|vietnamese}")) {
+        #expect(throws: IntrospectionError.badInput(action: "setLanguage", expected: "{name: all|french|english|vietnamese}")) {
             try app.do("setLanguage", #"{"name":"german"}"#)
         }
     }
@@ -784,5 +784,129 @@ import Testing
         let ls = try app.session.ls()
         #expect(ls["path"] as? [String] == ["app", "entry"])
         #expect((ls["actions"] as? [String])?.contains("back") == true)
+    }
+}
+
+/// Chercher sans choisir de langue : le départ de l'app.
+@MainActor
+@Suite struct SearchEverywhere {
+    @Test func theAppStartsWithAllLanguagesAndEachWordSaysItsOwn() throws {
+        let app = try Harness(searchIn: "all")
+        #expect(try app.state("languages.0.isSelected") == true)
+        #expect(try app.state("prompt") == Harness.copy.searchPromptEverywhere)
+        try app.do("setQuery", #"{"text":"an"}"#)
+        // « an » : le vietnamien « an », « ăn », « án »… chacun étiqueté.
+        let words = try app.words("completions")
+        #expect(words.contains("ăn") && words.contains("án"))
+        #expect(try app.state("completions.0.word") == "an")
+        #expect(try app.state("completions.0.tag") == "VI")
+        #expect(try app.state("completions.0.detail") == "En paix, paisible, tranquille, calme")
+    }
+
+    @Test func wordsFromSeveralLanguagesMix() throws {
+        let app = try Harness(searchIn: "all")
+        try app.do("setQuery", #"{"text":"g"}"#)
+        let rows: [[String: Any]] = try #require(try app.state("completions"))
+        #expect(Set(rows.compactMap { $0["tag"] as? String }) == ["EN"])
+        try app.do("setQuery", #"{"text":"a"}"#)
+        let tags = Set(((try app.state("completions", as: [[String: Any]].self)) ?? []).compactMap { $0["tag"] as? String })
+        #expect(tags == ["FR", "VI"])
+    }
+
+    @Test func submittingOpensTheLanguageThatKnowsTheWordOrItsForm() throws {
+        let app = try Harness(searchIn: "all")
+        try app.search("went")
+        #expect(try app.state("language") == "english")
+        #expect(try app.state("status") == "found")
+        try app.do("back")
+        try app.search("allions")
+        #expect(try app.state("language") == "french")
+        #expect(try app.state("word") == "aller")
+        try app.do("back")
+        try app.search("tham nhung")
+        #expect(try app.state("language") == "vietnamese")
+        #expect(try app.state("word") == "tham nhũng")
+    }
+
+    @Test func tappingARowOpensItInItsLanguage() throws {
+        let app = try Harness(searchIn: "all")
+        try app.do("setQuery", #"{"text":"go"}"#)
+        try app.do("open", #"{"word":"go"}"#)
+        #expect(try app.state("language") == "english")
+        #expect(try app.state("word") == "go")
+    }
+
+    @Test func recentsFromEveryLanguageShowTogether() throws {
+        let app = try Harness(searchIn: "all")
+        try app.search("aller")
+        try app.do("back")
+        try app.search("went")
+        try app.do("back")
+        let recents = try app.state("recents", as: [Any].self) ?? []
+        #expect(try app.words("recents").sorted() == ["aller", "went"], "\(recents)")
+        #expect(try app.state("recents.0.tag", as: String.self) != nil)
+        try app.do("setLanguage", #"{"name":"french"}"#)
+        #expect(try app.words("recents") == ["aller"])
+        #expect(try app.state("recents.0.tag", as: String.self) == nil)
+    }
+}
+
+/// Choisir les langues de glose d'une entrée.
+@MainActor
+@Suite struct GlossLanguages {
+    @Test func aFrenchWordCanHideItsEnglishAndTheChoiceStays() throws {
+        let app = try Harness()
+        try app.search("aller")
+        #expect(try app.state("glosses.0.language") == "vietnamese")
+        #expect(try app.state("glosses.1.language") == "english")
+        #expect(try app.state("glosses.1.isShown") == true)
+
+        try app.do("toggleGloss", #"{"name":"english"}"#)
+        #expect(try app.state("glosses.1.isShown") == false)
+        #expect(try app.state("alsoTranslated", as: String.self) == nil)
+        #expect(try app.state("senses", as: [Any].self)?.count == 2)
+        #expect(try app.state("senses.0.heading", as: String.self) == nil)
+
+        // Le choix vaut pour les autres mots français, et après.
+        try app.do("back")
+        try app.search("aller")
+        #expect(try app.state("glosses.1.isShown") == false)
+        try app.do("toggleGloss", #"{"name":"english"}"#)
+        #expect(try app.state("alsoTranslated") == "to go / to be")
+    }
+
+    @Test func theLastLanguageShownCannotBeHidden() throws {
+        let app = try Harness()
+        try app.search("aller")
+        try app.do("toggleGloss", #"{"name":"vietnamese"}"#)
+        #expect(try app.state("translated") == "to go / to be")
+        #expect(try app.state("senses.0.language") == "english")
+        try app.do("toggleGloss", #"{"name":"english"}"#)
+        #expect(try app.state("glosses.1.isShown") == true)
+    }
+
+    @Test func hidingFrenchKeepsTheEnglishOfReindooSenses() throws {
+        let app = try Harness()
+        try app.do("setLanguage", #"{"name":"vietnamese"}"#)
+        try app.search("đẹp")
+        try app.do("toggleGloss", #"{"name":"french"}"#)
+        #expect(try app.state("senses.0.explain") == "(Adjectif) beautiful, pretty")
+        #expect(try app.state("senses.0.note", as: String.self) == nil)
+        #expect(try app.state("senses.0.heading") == Harness.copy.ownSenses)
+        #expect(try app.state("translated") == "beautiful, pretty")
+    }
+
+    @Test func anEntryInOneLanguageHasNoChoice() throws {
+        let app = try Harness()
+        try app.search("venir")
+        #expect(try app.state("glosses") == [Any]() as NSArray)
+    }
+}
+
+extension SearchEverywhere {
+    @Test func openingAWordWithNoRowFindsItsLanguage() throws {
+        let app = try Harness(searchIn: "all")
+        try app.do("open", #"{"word":"tham nhũng"}"#)
+        #expect(try app.state("language") == "vietnamese")
     }
 }

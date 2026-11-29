@@ -10,13 +10,13 @@ struct SearchView: View {
 
         List {
             if !state.query.isEmpty {
-                ForEach(state.completions, id: \.self) { word in
-                    WordRow(word: word) { model.send(.open(word)) }
+                ForEach(state.completions, id: \.self) { row in
+                    SearchRow(row: row) { model.send(.open(row.word, row.language)) }
                 }
             } else if !state.recents.isEmpty {
                 Section(state.recentsTitle) {
-                    ForEach(state.recents, id: \.self) { word in
-                        WordRow(word: word) { model.send(.open(word)) }
+                    ForEach(state.recents, id: \.self) { row in
+                        SearchRow(row: row) { model.send(.open(row.word, row.language)) }
                     }
                 }
             }
@@ -58,6 +58,17 @@ struct SearchView: View {
         .textInputAutocapitalization(.never)
         .sensoryFeedback(.selection, trigger: state.language)
         .onAppear { model.send(.appear) }
+    }
+}
+
+/// Une ligne de recherche : le mot, et, quand les langues se mêlent, son
+/// étiquette et sa première glose.
+private struct SearchRow: View {
+    let row: SearchViewModel.Row
+    let action: () -> Void
+
+    var body: some View {
+        WordRow(word: row.word, detail: row.detail, badge: row.tag, action: action)
     }
 }
 

@@ -101,6 +101,34 @@ struct EntryView: View {
                 }
                 .accessibilityIdentifier("entry.alsoTranslated")
             }
+            // Les langues de glose, à montrer ou cacher. Le choix vaut pour
+            // tous les mots de cette langue.
+            if !state.glosses.isEmpty {
+                HStack(spacing: 8) {
+                    Text(state.glossesTitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    ForEach(state.glosses, id: \.language) { option in
+                        Button {
+                            model.send(.toggleGloss(option.language))
+                        } label: {
+                            Label(option.tag, systemImage: option.isShown ? "checkmark" : "plus")
+                                .font(.caption.weight(.semibold))
+                                .labelStyle(.titleAndIcon)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .foregroundStyle(option.isShown ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                                .background(option.isShown ? AnyShapeStyle(.tint.opacity(0.12)) : AnyShapeStyle(.quaternary.opacity(0.5)), in: .capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(option.label)
+                        .accessibilityAddTraits(option.isShown ? .isSelected : [])
+                        .accessibilityIdentifier("entry.gloss.\(option.language.rawValue)")
+                    }
+                }
+                .padding(.top, 4)
+                .sensoryFeedback(.selection, trigger: state.glosses)
+            }
         }
 
         if state.matchedNote != nil || !state.alsoFrom.isEmpty {

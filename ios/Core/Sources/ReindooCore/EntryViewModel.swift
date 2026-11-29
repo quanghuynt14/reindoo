@@ -22,6 +22,11 @@ public final class EntryViewModel: Introspectable, Identifiable {
         public var translatedTag: String?
         public var alsoTranslated: String?
         public var alsoTranslatedTag: String?
+        /// Les langues de glose qu'on peut montrer ou cacher : une puce par
+        /// langue, seulement quand l'entrée en a deux. Le choix vaut pour
+        /// tous les mots de la même langue.
+        public var glossesTitle = ""
+        public var glosses: [GlossOption] = []
         /// « allions » est une forme de « aller ».
         public var matchedNote: String?
         public var alsoFromTitle = ""
@@ -53,6 +58,13 @@ public final class EntryViewModel: Introspectable, Identifiable {
         public var title: String
         public var word: String
         public var translated: String
+    }
+
+    public struct GlossOption: Codable, Equatable, Sendable {
+        public var language: Language
+        public var tag: String
+        public var label: String
+        public var isShown: Bool
     }
 
     public struct SenseState: Codable, Equatable, Sendable {
@@ -88,12 +100,16 @@ public final class EntryViewModel: Introspectable, Identifiable {
         /// Ouvrir la note pour retenir le mot, s'il en a une.
         case showMemo
         case hideMemo
+        /// Montrer ou cacher une langue de glose. La dernière montrée reste.
+        case toggleGloss(Language)
     }
 
     public private(set) var state = State()
 
     private let open: (String, Language) -> Void
     private let user: UserStore
+    private let copy: Copy
+    private var entry: Entry?
     private var typed = ""
 
     /// `remembers` : chercher un mot l'inscrit à l'historique ; le revoir en
@@ -104,6 +120,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
     ) {
         self.open = open
         self.user = user
+        self.copy = copy
         state.language = language
         state.likeLabel = copy.like
         state.listenLabel = copy.listen
@@ -111,6 +128,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
         state.closeLabel = copy.close
         state.alsoFromTitle = copy.alsoFrom
         state.derivedTitle = copy.derived
+        state.glossesTitle = copy.glossesIn
 
         let lookup = (try? lexicon.lookUp(query, in: language)) ?? .notFound(query: query, suggestions: [])
         switch lookup {
@@ -119,16 +137,10 @@ public final class EntryViewModel: Introspectable, Identifiable {
             state.title = entry.word
             state.word = entry.word
             state.ipa = entry.ipa.joined(separator: " · ")
-            state.translated = entry.translated
+            self.entry = entry
             state.matchedNote = matchedForm.map { copy.matchedForm($0, entry.word) }
             state.alsoFrom = alsoFrom
-            let glosses = Self.glosses(of: entry, copy: copy)
-            state.senses = glosses.senses
-            if let also = glosses.also {
-                state.translatedTag = copy.languageTag(glosses.top)
-                state.alsoTranslated = also.text
-                state.alsoTranslatedTag = copy.languageTag(also.language)
-            }
+            layout()
             state.derived = entry.derived
             state.wiki = entry.wiki
             state.memo = MemoState(entry.memo, word: entry.word, copy: copy)
@@ -153,22 +165,81 @@ public final class EntryViewModel: Introspectable, Identifiable {
         }
     }
 
+    static func hiddenKey(_ language: Language) -> String { "entry.hidden.\(language.rawValue)" }
+
+    private var hiddenGlosses: Set<Language> {
+        let raw = (try? user.setting(Self.hiddenKey(state.language))) ?? nil
+        return Set((raw ?? "").split(separator: ",").compactMap { Language(rawValue: String($0)) })
+    }
+
+    /// Les sens et la tête, selon les langues montrées.
+    private func layout() {
+        guard let entry else { return }
+        let all = Self.glosses(of: entry, copy: copy, hidden: [])
+        let hidden = all.languages.count > 1 ? hiddenGlosses : []
+        let shown = Self.glosses(of: entry, copy: copy, hidden: hidden)
+        state.senses = shown.senses
+        state.translated = shown.topText ?? entry.translated
+        state.translatedTag = nil
+        state.alsoTranslated = nil
+        state.alsoTranslatedTag = nil
+        if let also = shown.also {
+            state.translatedTag = copy.languageTag(shown.top)
+            state.alsoTranslated = also.text
+            state.alsoTranslatedTag = copy.languageTag(also.language)
+        }
+        state.glosses = all.languages.count > 1
+            ? all.languages.map {
+                GlossOption(language: $0, tag: copy.languageTag($0), label: copy.languageShort($0), isShown: !hidden.contains($0))
+            }
+            : []
+    }
+
     /// Les sens, rangés par partie : reindoo, puis le Wiktionnaire dans la
     /// langue du dictionnaire, puis dans la troisième langue. Huy apprend
     /// les trois ensemble : « maison » se lit en vietnamien, puis en anglais.
     /// Une entrée d'une seule partie n'a pas de titre, comme avant.
-    static func glosses(of entry: Entry, copy: Copy)
-        -> (senses: [SenseState], top: Language, also: (language: Language, text: String)?)
-    {
+    struct Glosses {
+        var senses: [EntryViewModel.SenseState]
+        /// Les langues de glose que l'entrée a, dans l'ordre de la page.
+        var languages: [Language]
+        /// La langue de la ligne du haut, et cette ligne quand elle change
+        /// (la langue du dictionnaire est cachée) ; nil : `translated` tel quel.
+        var top: Language
+        var topText: String?
+        var also: (language: Language, text: String)?
+    }
+
+    static func glosses(of entry: Entry, copy: Copy, hidden: Set<Language> = []) -> Glosses {
         let home: Language = entry.language == .vietnamese ? .french : .vietnamese
         let third = Language.allCases.first { $0 != entry.language && $0 != home }!
-        typealias Part = (own: Bool, language: Language, sense: Sense, explain: String)
-        let parts: [Part] = entry.explains.map { sense in
+        typealias Part = (own: Bool, language: Language, sense: Sense, explain: String, english: String?)
+        var parts: [Part] = entry.explains.map { sense in
+            let english = sense.en?.isEmpty == false ? sense.en : nil
             if !sense.isOwn, let mark = Text.foreignMark(sense.explain) {
-                return (false, mark.language, sense, mark.explain)
+                return (false, mark.language, sense, mark.explain, nil)
             }
-            return (sense.isOwn, home, sense, sense.explain)
+            return (sense.isOwn, home, sense, sense.explain, english)
         }
+        let languages = [home, third].filter { language in
+            parts.contains { $0.language == language || ($0.own && $0.english != nil && language == third) }
+        }
+        let summaryThird = thirdSummary(parts.map { ($0.own, $0.language, $0.explain, $0.english) }, third: third)
+
+        if hidden.contains(third) {
+            parts = parts.filter { $0.language != third }.map { ($0.own, $0.language, $0.sense, $0.explain, nil) }
+        }
+        if hidden.contains(home) {
+            // Un sens reindoo caché en français garde son anglais : il devient
+            // le sens, sous sa catégorie (« (Adjectif) beautiful »).
+            parts = parts.compactMap { part in
+                guard part.language == home else { return part }
+                guard part.own, let english = part.english else { return nil }
+                let category = part.explain.hasPrefix("(") ? String(part.explain.prefix { $0 != ")" }) + ") " : ""
+                return (true, third, part.sense, category + english, nil)
+            }
+        }
+
         func order(_ part: Part) -> Int { part.own ? 0 : part.language == home ? 1 : 2 }
         // Tri stable : l'ordre des sens dans une partie ne bouge pas.
         let sorted = parts.enumerated().sorted { (order($0.element), $0.offset) < (order($1.element), $1.offset) }.map(\.element)
@@ -179,13 +250,14 @@ public final class EntryViewModel: Introspectable, Identifiable {
             let starts = index == 0 || order(sorted[index - 1]) != order(part)
             number = starts ? 1 : number + 1
             let heading = part.own ? copy.ownSenses : copy.wiktionarySenses(in: part.language)
+            // La note est écrite en français : elle part avec le français.
+            let note = part.own && part.language != home ? nil : part.sense.note
             return SenseState(
                 index: index, number: number,
                 heading: many && starts ? heading : nil,
                 language: part.language, explain: part.explain,
-                english: part.sense.en?.isEmpty == false ? part.sense.en : nil,
-                englishTag: copy.languageTag(.english),
-                note: part.sense.note, examples: part.sense.exampleSentences,
+                english: part.english, englishTag: copy.languageTag(.english),
+                note: note, examples: part.sense.exampleSentences,
                 synonymsTitle: copy.synonyms, synonyms: part.sense.synonyms,
                 antonymsTitle: copy.antonyms, antonyms: part.sense.antonyms
             )
@@ -193,10 +265,24 @@ public final class EntryViewModel: Introspectable, Identifiable {
 
         // La ligne du haut est dans la langue du dictionnaire s'il y en a un
         // sens ; sinon elle a été tirée de l'anglais, et rien ne la double.
-        let hasHome = parts.contains { $0.language == home }
-        guard hasHome else { return (senses, third, nil) }
+        let hasHome = entry.explains.indices.contains { i in
+            !entry.explains[i].isOwn ? Text.foreignMark(entry.explains[i].explain) == nil : true
+        }
+        if hidden.contains(home) {
+            return Glosses(senses: senses, languages: languages, top: third, topText: summaryThird ?? entry.translated, also: nil)
+        }
+        guard hasHome else { return Glosses(senses: senses, languages: languages, top: third, topText: nil, also: nil) }
+        guard !hidden.contains(third), let summaryThird else {
+            return Glosses(senses: senses, languages: languages, top: home, topText: nil, also: nil)
+        }
+        return Glosses(senses: senses, languages: languages, top: home, topText: nil, also: (third, summaryThird))
+    }
+
+    /// La ligne courte dans la troisième langue : l'anglais des sens reindoo
+    /// d'abord, sinon les premières gloses du Wiktionnaire.
+    private static func thirdSummary(_ parts: [(own: Bool, language: Language, explain: String, english: String?)], third: Language) -> String? {
         var lines: [String] = []
-        let own = parts.filter(\.own).compactMap(\.sense.en)
+        let own = parts.filter(\.own).compactMap(\.english)
         let wiki = parts.filter { !$0.own && $0.language == third }.map { part in
             // « calm; peaceful; at ease » : le premier mot suffit en tête.
             // « Maison. Note d'usage : … » : la première phrase aussi.
@@ -213,8 +299,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
             }
             if lines.count == 3 { break }
         }
-        guard !lines.isEmpty else { return (senses, home, nil) }
-        return (senses, home, (third, lines.joined(separator: " / ")))
+        return lines.isEmpty ? nil : lines.joined(separator: " / ")
     }
 
     public func send(_ action: Action) {
@@ -237,6 +322,18 @@ public final class EntryViewModel: Introspectable, Identifiable {
             state.isMemoShown = true
         case .hideMemo:
             state.isMemoShown = false
+        case .toggleGloss(let language):
+            guard let option = state.glosses.first(where: { $0.language == language }) else { return }
+            var hidden = hiddenGlosses
+            if option.isShown {
+                // Cacher la dernière langue laisserait une page vide.
+                guard state.glosses.filter(\.isShown).count > 1 else { return }
+                hidden.insert(language)
+            } else {
+                hidden.remove(language)
+            }
+            try? user.setSetting(Self.hiddenKey(state.language), hidden.map(\.rawValue).sorted().joined(separator: ","))
+            layout()
         }
     }
 
@@ -245,7 +342,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
     public var nodeName: String { "entry" }
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
-    public var nodeActions: [(name: String, input: String)] { [("open", "{word}"), ("openElsewhere", "{name: french|english|vietnamese}"), ("like", ""), ("showMemo", ""), ("hideMemo", "")] }
+    public var nodeActions: [(name: String, input: String)] { [("open", "{word}"), ("openElsewhere", "{name: french|english|vietnamese}"), ("like", ""), ("showMemo", ""), ("hideMemo", ""), ("toggleGloss", "{name: french|english|vietnamese}")] }
 
     public func perform(_ action: String, input: Data?) throws -> Bool {
         switch action {
@@ -259,6 +356,12 @@ public final class EntryViewModel: Introspectable, Identifiable {
         case "like": send(.like)
         case "showMemo": send(.showMemo)
         case "hideMemo": send(.hideMemo)
+        case "toggleGloss":
+            let name = try Input.decode(Input.Name.self, input, action: action, expected: "{name}").name
+            guard let language = Language(rawValue: name) else {
+                throw IntrospectionError.badInput(action: action, expected: "{name: french|english|vietnamese}")
+            }
+            send(.toggleGloss(language))
         default: return false
         }
         return true

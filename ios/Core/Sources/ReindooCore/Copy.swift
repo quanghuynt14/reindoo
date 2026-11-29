@@ -64,6 +64,12 @@ public struct Copy: Equatable, Sendable {
         return pick("Look up a \(name) word", "Chercher un mot \(name)", "Tra từ \(name)")
     }
 
+    public var searchPromptEverywhere: String {
+        pick("Look up a word in any language", "Chercher un mot, toutes langues", "Tra từ, mọi ngôn ngữ")
+    }
+    /// Le choix « toutes » du menu des langues, aussi court que « Pháp ».
+    public var allLanguagesShort: String { pick("All", "Toutes", "Tất cả") }
+
     public var recents: String { pick("Recent", "Récents", "Gần đây") }
     public var searchEmpty: String {
         pick(
@@ -115,6 +121,8 @@ public struct Copy: Equatable, Sendable {
     public func wiktionarySenses(in language: Language) -> String {
         "\(wiktionarySenses) · \(languageInline(language))"
     }
+    /// Au-dessus des puces qui montrent ou cachent une langue de glose.
+    public var glossesIn: String { pick("Meanings in", "Sens en", "Nghĩa bằng") }
     /// L'étiquette courte devant une ligne de glose : « EN », « FR », « VI ».
     /// Un code, pas un mot : il se lit pareil dans les trois interfaces.
     public func languageTag(_ language: Language) -> String {

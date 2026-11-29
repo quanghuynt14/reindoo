@@ -16,7 +16,9 @@ struct Harness {
     /// Les tests lisent le vietnamien, sauf ceux qui portent sur la langue.
     static let copy = Copy(.vietnamese)
 
-    init(_ fixture: Fixture = .sample, ui: UILanguage = .vietnamese) throws {
+    /// `searchIn` : les tests écrits avant la recherche dans les trois
+    /// langues choisissent le français ; `"all"` garde le départ de l'app.
+    init(_ fixture: Fixture = .sample, ui: UILanguage = .vietnamese, searchIn: String = "french") throws {
         let clock = Clock()
         self.clock = clock
         // Chaque lecture avance d'une seconde : l'ordre des écritures est sûr.
@@ -24,6 +26,7 @@ struct Harness {
             clock.now += 1
             return clock.now
         }))
+        if searchIn != "all" { try session.perform("setLanguage", input: #"{"name":"\#(searchIn)"}"#) }
     }
 
     var app: AppModel { session.app }
@@ -48,6 +51,11 @@ struct Harness {
             }
         }
         return value as? T
+    }
+
+    /// Les mots d'une liste de lignes : `words("completions")`.
+    func words(_ path: String) throws -> [String] {
+        ((try state(path, as: [[String: Any]].self)) ?? []).compactMap { $0["word"] as? String }
     }
 
     func appState<T>(_ key: String, as type: T.Type = T.self) throws -> T? {
