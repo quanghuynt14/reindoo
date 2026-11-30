@@ -181,11 +181,10 @@ public final class EntryViewModel: Introspectable, Identifiable {
         return glosses(of: entry, copy: copy, order: order, hidden: hidden)
     }
 
-    /// Les lignes du haut, chacune étiquetée quand le mot a plus d'une langue
-    /// de sens : seule, l'étiquette dit laquelle on lit.
+    /// Les lignes du haut, chacune derrière son étiquette — même seule :
+    /// partout, un sens porte la marque de sa langue.
     static func topLines(_ shown: Glosses, copy: Copy) -> [(tag: String?, text: String)] {
-        let tagged = shown.languages.count > 1
-        return shown.top.map { (tagged ? copy.languageTag($0.language) : nil, $0.text) }
+        shown.top.map { (copy.languageTag($0.language), $0.text) }
     }
 
     /// Les sens, rangés par langue dans l'ordre choisi ; dans une langue, ceux

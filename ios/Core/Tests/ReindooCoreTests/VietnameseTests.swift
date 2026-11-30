@@ -57,7 +57,8 @@ import Testing
         #expect(try app.state("senses.0.heading", as: String.self) == nil)
         #expect(try app.state("senses.2.number") == 3)
         #expect(try app.state("alsoTranslated", as: String.self) == nil)
-        #expect(try app.state("translatedTag", as: String.self) == nil)
+        // Même seule, la ligne du haut dit sa langue.
+        #expect(try app.state("translatedTag") == "FR")
     }
 
     @Test func aReindooSenseCarriesItsEnglishAndTheTopShowsBothLanguages() throws {
