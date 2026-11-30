@@ -67,15 +67,11 @@ public struct Copy: Equatable, Sendable {
     public var searchPromptEverywhere: String {
         pick("Look up a word in any language", "Chercher un mot, toutes langues", "Tra từ, mọi ngôn ngữ")
     }
-    /// Le choix « toutes » du menu des langues, aussi court que « Pháp ».
-    /// Le nom de la langue dans la langue même, quelle que soit
-    /// l'interface : on reconnaît le sien d'un coup d'œil.
-    public func languageNative(_ language: Language) -> String {
-        switch language {
-        case .french: "Français"
-        case .english: "English"
-        case .vietnamese: "Tiếng Việt"
-        }
+    /// Le nom d'une langue, seul sur sa ligne, dans la langue de
+    /// l'interface : « Tiếng Pháp », « Anglais », « Vietnamese ».
+    public func languageName(_ language: Language) -> String {
+        let name = languageInline(language)
+        return name.prefix(1).uppercased() + name.dropFirst()
     }
 
     public var recents: String { pick("Recent", "Récents", "Gần đây") }
@@ -124,10 +120,7 @@ public struct Copy: Equatable, Sendable {
     public var derived: String { pick("Derived words", "Dérivés", "Từ phái sinh") }
     /// Quand l'entrée lit deux langues de sens, chacune a son titre : son
     /// nom, rien d'autre. D'où vient le sens ne sert pas à qui le lit.
-    public func sensesHeading(_ language: Language) -> String {
-        let name = languageInline(language)
-        return name.prefix(1).uppercased() + name.dropFirst()
-    }
+    public func sensesHeading(_ language: Language) -> String { languageName(language) }
     /// Le menu de la page Dictionnaire : où chercher, et dans quelle langue
     /// lire les sens.
     public var dictionarySettings: String { pick("Settings", "Réglages", "Cài đặt") }

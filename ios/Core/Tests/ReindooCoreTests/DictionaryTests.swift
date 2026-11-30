@@ -794,7 +794,7 @@ import Testing
         let app = try Harness(searchIn: "all")
         let options = try app.state("searchLanguages", as: [[String: Any]].self) ?? []
         #expect(options.allSatisfy { $0["isSelected"] as? Bool == true })
-        #expect(options.compactMap { $0["label"] as? String } == ["Français", "English", "Tiếng Việt"])
+        #expect(options.compactMap { $0["label"] as? String } == ["Tiếng Pháp", "Tiếng Anh", "Tiếng Việt"])
         #expect(try app.state("prompt") == Harness.copy.searchPromptEverywhere)
         try app.do("setQuery", #"{"text":"an"}"#)
         // « an » : le vietnamien « an », « ăn », « án »… chacun étiqueté.

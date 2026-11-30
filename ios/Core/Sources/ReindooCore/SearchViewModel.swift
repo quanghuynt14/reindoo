@@ -30,8 +30,7 @@ public final class SearchViewModel: Introspectable {
         public var emptyMessage: String?
     }
 
-    /// Une ligne du panneau. Le nom de la langue s'écrit dans la langue
-    /// même : « Français », « English », « Tiếng Việt ».
+    /// Une ligne du panneau. Le nom de la langue suit l'interface.
     public struct LanguageOption: Codable, Equatable, Sendable {
         public var language: Language
         public var label: String
@@ -140,7 +139,7 @@ public final class SearchViewModel: Introspectable {
     }
 
     private func options(_ choice: LanguageChoice) -> [LanguageOption] {
-        choice.order.map { LanguageOption(language: $0, label: copy.languageNative($0), isSelected: choice.checked.contains($0)) }
+        choice.order.map { LanguageOption(language: $0, label: copy.languageName($0), isSelected: choice.checked.contains($0)) }
     }
 
     /// Tout ce qui se déduit de (saisie, langues, base) se recalcule ici.
