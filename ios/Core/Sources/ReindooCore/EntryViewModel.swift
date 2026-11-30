@@ -157,29 +157,35 @@ public final class EntryViewModel: Introspectable, Identifiable {
     /// Les sens et la tête, selon les langues montrées.
     private func layout() {
         guard let entry else { return }
-        // Un seul choix pour tout le dictionnaire, fait dans le menu de la
-        // page : l'ordre des langues de sens, et celles qu'on lit.
+        let shown = Self.read(entry, copy: copy, user: user)
+        state.senses = shown.senses
+        state.translated = shown.top.first?.text ?? Text.withoutAsides(entry.translated)
+        let tops = Self.topLines(shown, copy: copy)
+        state.translatedTag = tops.first?.tag
+        state.alsoTranslated = tops.count > 1 ? tops[1].text : nil
+        state.alsoTranslatedTag = tops.count > 1 ? tops[1].tag : nil
+    }
+
+    /// Les sens d'un mot tels que le réglage les veut lire. Un seul choix
+    /// pour tout le dictionnaire, fait dans le panneau de la page : l'ordre
+    /// des langues de sens, et celles qu'on lit. La liste des complétions le
+    /// suit aussi.
+    static func read(_ entry: Entry, copy: Copy, user: UserStore) -> Glosses {
         let choice = LanguageChoice.meanings(user)
         let order = choice.order.filter { $0 != entry.language }
-        let available = Self.glosses(of: entry, copy: copy, order: order, hidden: []).languages
+        let available = glosses(of: entry, copy: copy, order: order, hidden: []).languages
         // Aucune langue cochée que ce mot a (seul l'anglais coché, pour un
         // mot anglais) : on lit tout, plutôt qu'une page vide.
         let read = available.filter(choice.checked.contains)
         let hidden = read.isEmpty ? [] : Set(available).subtracting(read)
-        let shown = Self.glosses(of: entry, copy: copy, order: order, hidden: hidden)
-        state.senses = shown.senses
-        state.translated = shown.top.first?.text ?? Text.withoutAsides(entry.translated)
-        state.translatedTag = nil
-        state.alsoTranslated = nil
-        state.alsoTranslatedTag = nil
-        if shown.top.count > 1 {
-            state.translatedTag = copy.languageTag(shown.top[0].language)
-            state.alsoTranslated = shown.top[1].text
-            state.alsoTranslatedTag = copy.languageTag(shown.top[1].language)
-        } else if available.count > 1, let first = shown.top.first {
-            // Une seule langue lue : l'étiquette dit laquelle.
-            state.translatedTag = copy.languageTag(first.language)
-        }
+        return glosses(of: entry, copy: copy, order: order, hidden: hidden)
+    }
+
+    /// Les lignes du haut, chacune étiquetée quand le mot a plus d'une langue
+    /// de sens : seule, l'étiquette dit laquelle on lit.
+    static func topLines(_ shown: Glosses, copy: Copy) -> [(tag: String?, text: String)] {
+        let tagged = shown.languages.count > 1
+        return shown.top.map { (tagged ? copy.languageTag($0.language) : nil, $0.text) }
     }
 
     /// Les sens, rangés par langue dans l'ordre choisi ; dans une langue, ceux

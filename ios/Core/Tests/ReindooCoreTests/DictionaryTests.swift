@@ -802,7 +802,7 @@ import Testing
         #expect(words.contains("ăn") && words.contains("án"))
         #expect(try app.state("completions.0.word") == "an")
         #expect(try app.state("completions.0.tag") == "VI")
-        #expect(try app.state("completions.0.detail") == "En paix, paisible, tranquille, calme")
+        #expect(try app.state("completions.0.meanings.0.text") == "En paix, paisible, tranquille, calme")
     }
 
     @Test func wordsFromSeveralLanguagesMix() throws {
@@ -975,6 +975,19 @@ extension SearchEverywhere {
         try app.do("toggleSearch", #"{"name":"english"}"#)
         #expect(try app.state("language") == "vietnamese")
         #expect(try app.state("completions.0.tag", as: String.self) == nil)
+    }
+
+    @Test func eachRowReadsInTheTickedMeaningLanguagesInTheirOrder() throws {
+        let app = try Harness()
+        try app.do("setQuery", #"{"text":"aller"}"#)
+        #expect(try app.state("completions.0.meanings.0.tag") == "VI")
+        #expect(try app.state("completions.0.meanings.1.text") == "to go / to be")
+        try app.do("moveMeaning", #"{"from":2,"to":0}"#)
+        #expect(try app.state("completions.0.meanings.0.tag") == "EN")
+        try app.do("toggleMeaning", #"{"name":"vietnamese"}"#)
+        let meanings = try app.state("completions.0.meanings", as: [Any].self) ?? []
+        #expect(meanings.count == 1)
+        #expect(try app.state("completions.0.meanings.0.text") == "to go / to be")
     }
 
     @Test func aTieGoesToTheLanguageAbove() throws {

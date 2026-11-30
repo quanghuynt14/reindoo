@@ -44,7 +44,14 @@ public final class SearchViewModel: Introspectable {
         public var word: String
         public var language: Language
         public var tag: String?
-        public var detail: String?
+        /// Le mot dans les langues de sens cochées, dans leur ordre ; deux
+        /// lignes au plus, comme en tête de l'entrée.
+        public var meanings: [Meaning] = []
+    }
+
+    public struct Meaning: Codable, Hashable, Sendable {
+        public var tag: String?
+        public var text: String
     }
 
     public enum Action: Sendable {
@@ -165,14 +172,20 @@ public final class SearchViewModel: Introspectable {
         state.emptyMessage = state.query.isEmpty && state.recents.isEmpty ? copy.searchEmpty : nil
     }
 
-    /// L'étiquette et la glose ne servent que si les langues se mêlent.
+    /// L'étiquette de langue ne sert que si les langues se mêlent ; les
+    /// sens, toujours, dans les langues cochées.
     private func row(_ key: WordKey) -> Row {
-        guard state.language == nil else { return Row(word: key.word, language: key.language) }
-        let detail = ((try? lexicon.entry(key.word, in: key.language)) ?? nil)?.translated
-        return Row(
-            word: key.word, language: key.language, tag: copy.languageTag(key.language),
-            detail: detail?.isEmpty == false ? detail : nil
-        )
+        var row = Row(word: key.word, language: key.language, tag: state.language == nil ? copy.languageTag(key.language) : nil)
+        if let entry = (try? lexicon.entry(key.word, in: key.language)) ?? nil {
+            let shown = EntryViewModel.read(entry, copy: copy, user: user)
+            row.meanings = EntryViewModel.topLines(shown, copy: copy)
+                .filter { !$0.text.isEmpty }
+                .map { Meaning(tag: $0.tag, text: $0.text) }
+            if row.meanings.isEmpty, !entry.translated.isEmpty {
+                row.meanings = [Meaning(text: Text.withoutAsides(entry.translated))]
+            }
+        }
+        return row
     }
 
     // MARK: Introspection

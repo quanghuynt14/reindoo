@@ -157,14 +157,14 @@ private struct LanguageColumn: View {
     }
 }
 
-/// Une ligne de recherche : le mot, et, quand les langues se mêlent, son
-/// étiquette et sa première glose.
+/// Une ligne de recherche : le mot, son étiquette quand les langues se
+/// mêlent, et son sens dans les langues cochées.
 private struct SearchRow: View {
     let row: SearchViewModel.Row
     let action: () -> Void
 
     var body: some View {
-        WordRow(word: row.word, detail: row.detail, badge: row.tag, action: action)
+        WordRow(word: row.word, meanings: row.meanings, badge: row.tag, action: action)
     }
 }
 
@@ -172,6 +172,8 @@ private struct SearchRow: View {
 struct WordRow: View {
     let word: String
     var detail: String?
+    /// Une ligne par langue de sens, chacune derrière son étiquette.
+    var meanings: [SearchViewModel.Meaning] = []
     var badge: String?
     let action: () -> Void
 
@@ -187,6 +189,19 @@ struct WordRow: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
+                    }
+                    ForEach(meanings, id: \.self) { meaning in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            if let tag = meaning.tag {
+                                Text(tag)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            Text(meaning.text)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(meanings.count > 1 ? 1 : 2)
+                        }
                     }
                 }
                 Spacer(minLength: 0)
