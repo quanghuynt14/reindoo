@@ -83,7 +83,7 @@ private struct LanguageSettings: View {
                 Image(systemName: "arrow.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
-                    .padding(.top, 74)
+                    .padding(.top, 62)
                     .accessibilityHidden(true)
                 LanguageColumn(
                     title: state.meaningsTitle, options: state.meaningLanguages, id: "meanings",
@@ -97,7 +97,7 @@ private struct LanguageSettings: View {
                 .padding(.horizontal, 12)
         }
         .padding(.vertical, 12)
-        .frame(width: 340)
+        .frame(width: 372)
         .sensoryFeedback(.selection, trigger: state.searchLanguages)
         .sensoryFeedback(.selection, trigger: state.meaningLanguages)
     }
@@ -109,36 +109,38 @@ private struct LanguageColumn: View {
     let id: String
     let toggle: (Language) -> Void
     let move: (Int, Int) -> Void
+    private static let row: CGFloat = 46
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 10)
             List {
                 ForEach(options, id: \.language) { option in
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         // La poignée dit qu'on peut glisser.
                         Image(systemName: "line.3.horizontal")
-                            .font(.footnote)
+                            .font(.caption)
                             .foregroundStyle(.tertiary)
                             .accessibilityHidden(true)
                         Text(option.label)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                            .minimumScaleFactor(0.75)
                         Spacer(minLength: 0)
                         Image(systemName: "checkmark")
                             .font(.body.weight(.semibold))
                             .foregroundStyle(.tint)
                             .opacity(option.isSelected ? 1 : 0)
                     }
+                    .frame(height: Self.row)
                     .contentShape(.rect)
                     .onTapGesture { toggle(option.language) }
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(option.isSelected ? [.isButton, .isSelected] : .isButton)
                     .accessibilityIdentifier("\(id).\(option.language.rawValue)")
-                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10))
                 }
                 .onMove { source, destination in
                     if let from = source.first { move(from, destination) }
@@ -146,7 +148,11 @@ private struct LanguageColumn: View {
             }
             .listStyle(.plain)
             .scrollDisabled(true)
-            .frame(height: 44 * 3)
+            // Des lignes de hauteur fixe, sans marge de défilement : les
+            // trois tiennent, la troisième n'est plus coupée.
+            .environment(\.defaultMinListRowHeight, Self.row)
+            .contentMargins(.vertical, 0, for: .scrollContent)
+            .frame(height: Self.row * 3 + 2)
         }
     }
 }
