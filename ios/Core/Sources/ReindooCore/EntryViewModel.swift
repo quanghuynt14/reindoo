@@ -154,51 +154,18 @@ public final class EntryViewModel: Introspectable, Identifiable {
         }
     }
 
-    /// Un seul choix pour tout le dictionnaire : l'ordre des langues de sens,
-    /// et ce qu'on lit — les deux, ou une seule. « ladder » et « maison » se
-    /// lisent pareil ; on ne règle pas chaque langue à part.
-    static let orderKey = "meanings.order"
-    static let viewKey = "meanings.view"
-
-    /// Les trois langues, dans l'ordre choisi. Celles qui manquent au réglage
-    /// suivent, dans l'ordre par défaut : vietnamien, français, anglais.
-    static func priority(_ user: UserStore) -> [Language] {
-        let raw = (try? user.setting(orderKey)) ?? nil
-        var order = (raw ?? "").split(separator: ",").compactMap { Language(rawValue: String($0)) }
-        for language in menuOrder where !order.contains(language) {
-            order.append(language)
-        }
-        return order
-    }
-
-    /// L'ordre du menu ne suit pas la priorité : un choix qui bouge sous le
-    /// doigt qu'on vient de lever, on ne le retrouve plus.
-    static let menuOrder: [Language] = [.vietnamese, .french, .english]
-
-    /// La langue lue seule ; nil : les deux.
-    static func viewed(_ user: UserStore) -> Language? {
-        let raw = (try? user.setting(viewKey)) ?? nil
-        return raw.flatMap { Language(rawValue: $0) }
-    }
-
-    /// Lire les deux langues de sens (nil), ou une seule. Celle qu'on choisit
-    /// passe devant : revenu aux deux, on la lit en premier.
-    static func showLanguages(_ language: Language?, user: UserStore) {
-        try? user.setSetting(viewKey, language?.rawValue ?? "both")
-        guard let language else { return }
-        let order = [language] + priority(user).filter { $0 != language }
-        try? user.setSetting(orderKey, order.map(\.rawValue).joined(separator: ","))
-    }
-
     /// Les sens et la tête, selon les langues montrées.
     private func layout() {
         guard let entry else { return }
-        let order = Self.priority(user).filter { $0 != entry.language }
+        // Un seul choix pour tout le dictionnaire, fait dans le menu de la
+        // page : l'ordre des langues de sens, et celles qu'on lit.
+        let choice = LanguageChoice.meanings(user)
+        let order = choice.order.filter { $0 != entry.language }
         let available = Self.glosses(of: entry, copy: copy, order: order, hidden: []).languages
-        // Une langue choisie que ce mot n'a pas (l'anglais, pour un mot
-        // anglais) : on lit les deux.
-        let only = Self.viewed(user).flatMap { available.count > 1 && available.contains($0) ? $0 : nil }
-        let hidden = Set(available.filter { only != nil && $0 != only })
+        // Aucune langue cochée que ce mot a (seul l'anglais coché, pour un
+        // mot anglais) : on lit tout, plutôt qu'une page vide.
+        let read = available.filter(choice.checked.contains)
+        let hidden = read.isEmpty ? [] : Set(available).subtracting(read)
         let shown = Self.glosses(of: entry, copy: copy, order: order, hidden: hidden)
         state.senses = shown.senses
         state.translated = shown.top.first?.text ?? Text.withoutAsides(entry.translated)

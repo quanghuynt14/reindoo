@@ -767,7 +767,7 @@ import Testing
 @Suite struct Protocol {
     @Test func unknownActionsAreRefusedAndTheAvailableOnesListed() throws {
         let app = try Harness()
-        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "setLanguage", "showLanguages", "submit", "open", "clear", "selectTab", "back"])) {
+        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "selectTab", "back"])) {
             try app.do("toggleStar")
         }
         #expect(throws: IntrospectionError.badInput(action: "setQuery", expected: "{text}")) {
@@ -792,7 +792,9 @@ import Testing
 @Suite struct SearchEverywhere {
     @Test func theAppStartsWithAllLanguagesAndEachWordSaysItsOwn() throws {
         let app = try Harness(searchIn: "all")
-        #expect(try app.state("languages.0.isSelected") == true)
+        let options = try app.state("searchLanguages", as: [[String: Any]].self) ?? []
+        #expect(options.allSatisfy { $0["isSelected"] as? Bool == true })
+        #expect(options.compactMap { $0["label"] as? String } == ["Français", "English", "Tiếng Việt"])
         #expect(try app.state("prompt") == Harness.copy.searchPromptEverywhere)
         try app.do("setQuery", #"{"text":"an"}"#)
         // « an » : le vietnamien « an », « ăn », « án »… chacun étiqueté.
@@ -855,14 +857,11 @@ import Testing
 /// dans le menu de la page Dictionnaire, et vaut pour chaque mot.
 @MainActor
 @Suite struct MeaningLanguages {
-    @Test func bothLanguagesShowByDefault() throws {
+    @Test func everyLanguageShowsByDefaultVietnameseFirst() throws {
         let app = try Harness()
-        let meanings = try app.state("meanings", as: [[String: Any]].self) ?? []
-        #expect(meanings.compactMap { $0["label"] as? String } == [
-            Harness.copy.bothLanguages, Harness.copy.languageShort(.vietnamese),
-            Harness.copy.languageShort(.french), Harness.copy.languageShort(.english),
-        ])
-        #expect(try app.state("meanings.0.isSelected") == true)
+        let meanings = try app.state("meaningLanguages", as: [[String: Any]].self) ?? []
+        #expect(meanings.compactMap { $0["language"] as? String } == ["vietnamese", "french", "english"])
+        #expect(meanings.allSatisfy { $0["isSelected"] as? Bool == true })
         #expect(try app.state("meaningsTitle") == Harness.copy.meaningsIn)
         try app.search("aller")
         #expect(try app.state("alsoTranslated") == "to go / to be")
@@ -871,7 +870,8 @@ import Testing
     @Test func oneLanguageAloneHoldsForEveryWord() throws {
         let app = try Harness()
         try app.do("showLanguages", #"{"name":"english"}"#)
-        #expect(try app.state("meanings.3.isSelected") == true)
+        #expect(try app.state("meaningLanguages.0.language") == "english")
+        #expect(try app.state("meaningLanguages.1.isSelected") == false)
         try app.search("aller")
         #expect(try app.state("translated") == "to go / to be")
         #expect(try app.state("translatedTag") == "EN")
@@ -888,12 +888,26 @@ import Testing
         #expect(try app.state("senses.0.heading", as: String.self) == nil)
     }
 
-    @Test func theLanguageChosenAloneComesFirstInBoth() throws {
+    @Test func untickingALanguageHidesItAndTheLastStays() throws {
         let app = try Harness()
-        try app.do("showLanguages", #"{"name":"english"}"#)
-        try app.do("showLanguages", #"{"name":"both"}"#)
-        // Le menu, lui, ne bouge pas.
-        #expect(try app.state("meanings.1.language") == "vietnamese")
+        try app.do("toggleMeaning", #"{"name":"english"}"#)
+        try app.search("aller")
+        #expect(try app.state("alsoTranslated", as: String.self) == nil)
+        let languages = (try app.state("senses", as: [[String: Any]].self) ?? []).compactMap { $0["language"] as? String }
+        #expect(Set(languages) == ["vietnamese"])
+        try app.do("back")
+        try app.do("toggleMeaning", #"{"name":"vietnamese"}"#)
+        try app.do("toggleMeaning", #"{"name":"french"}"#)
+        // La dernière cochée ne se décoche pas.
+        #expect(try app.state("meaningLanguages.1.isSelected") == true)
+        #expect(try app.state("meaningLanguages.0.isSelected") == false)
+    }
+
+    @Test func draggingALanguageUpReadsItFirst() throws {
+        let app = try Harness()
+        // L'anglais, troisième, posé devant le premier.
+        try app.do("moveMeaning", #"{"from":2,"to":0}"#)
+        #expect(try app.state("meaningLanguages.0.language") == "english")
         try app.search("aller")
         #expect(try app.state("translatedTag") == "EN")
         #expect(try app.state("alsoTranslatedTag") == "VI")
@@ -946,6 +960,31 @@ import Testing
 }
 
 extension SearchEverywhere {
+    @Test func onlyTheTickedLanguagesAreSearchedInTheirOrder() throws {
+        let app = try Harness(searchIn: "all")
+        try app.do("toggleSearch", #"{"name":"french"}"#)
+        try app.do("setQuery", #"{"text":"a"}"#)
+        let tags = Set(((try app.state("completions", as: [[String: Any]].self)) ?? []).compactMap { $0["tag"] as? String })
+        #expect(tags == ["VI"])
+        // Le vietnamien glissé en tête reste en tête, même après relance.
+        try app.do("moveSearch", #"{"from":2,"to":0}"#)
+        #expect(try app.state("searchLanguages.0.language") == "vietnamese")
+        #expect(try app.state("searchLanguages.2.isSelected") == true)
+        #expect(try app.state("searchLanguages.1.isSelected") == false)
+        // Une seule langue cochée : plus d'étiquette.
+        try app.do("toggleSearch", #"{"name":"english"}"#)
+        #expect(try app.state("language") == "vietnamese")
+        #expect(try app.state("completions.0.tag", as: String.self) == nil)
+    }
+
+    @Test func aTieGoesToTheLanguageAbove() throws {
+        let app = try Harness(searchIn: "all")
+        try app.do("setQuery", #"{"text":"a"}"#)
+        #expect(try app.state("completions.0.tag") == "FR")
+        try app.do("moveSearch", #"{"from":2,"to":0}"#)
+        #expect(try app.state("completions.0.tag") == "VI")
+    }
+
     @Test func openingAWordWithNoRowFindsItsLanguage() throws {
         let app = try Harness(searchIn: "all")
         try app.do("open", #"{"word":"tham nhũng"}"#)

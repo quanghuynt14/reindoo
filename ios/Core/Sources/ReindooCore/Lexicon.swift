@@ -101,13 +101,14 @@ public final class Lexicon {
     /// corpus différents. On mêle donc les listes par position — le premier
     /// mot de chaque langue, puis le deuxième… —, après les mots écrits
     /// exactement comme la saisie, accents compris, puis ceux qui ne
-    /// diffèrent que par les accents.
-    public func completionsEverywhere(for prefix: String, limit: Int = 20) throws -> [WordKey] {
+    /// diffèrent que par les accents. À égalité, la langue placée plus haut
+    /// dans le réglage passe devant : « solution » anglais, puis français.
+    public func completionsEverywhere(for prefix: String, in languages: [Language] = Language.allCases, limit: Int = 20) throws -> [WordKey] {
         let typed = prefix.trimmingCharacters(in: .whitespacesAndNewlines)
         let folded = Text.fold(typed)
         guard !folded.isEmpty else { return [] }
         var ranked: [(score: Int, position: Int, order: Int, key: WordKey)] = []
-        for (order, language) in Language.allCases.enumerated() {
+        for (order, language) in languages.enumerated() {
             for (position, word) in try completions(for: typed, in: language, limit: limit).enumerated() {
                 let score = word == typed ? 0 : word.lowercased() == typed.lowercased() ? 1 : Text.fold(word) == folded ? 2 : 3
                 ranked.append((score, position, order, WordKey(language, word)))
@@ -120,10 +121,10 @@ public final class Lexicon {
     /// La langue où ouvrir ce qui est tapé, sans langue choisie : la
     /// première où le mot, ou une de ses formes, se trouve. Les langues des
     /// complétions passent d'abord, dans leur ordre.
-    public func bestLanguage(for query: String) throws -> Language? {
-        let order = try completionsEverywhere(for: query).map(\.language)
+    public func bestLanguage(for query: String, in languages: [Language] = Language.allCases) throws -> Language? {
+        let order = try completionsEverywhere(for: query, in: languages).map(\.language)
         var seen = Set<Language>()
-        for language in order + Language.allCases where seen.insert(language).inserted {
+        for language in order + languages where seen.insert(language).inserted {
             if case .found = try lookUp(query, in: language) { return language }
         }
         return nil

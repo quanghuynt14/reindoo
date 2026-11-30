@@ -68,7 +68,15 @@ public struct Copy: Equatable, Sendable {
         pick("Look up a word in any language", "Chercher un mot, toutes langues", "Tra từ, mọi ngôn ngữ")
     }
     /// Le choix « toutes » du menu des langues, aussi court que « Pháp ».
-    public var allLanguagesShort: String { pick("All", "Toutes", "Tất cả") }
+    /// Le nom de la langue dans la langue même, quelle que soit
+    /// l'interface : on reconnaît le sien d'un coup d'œil.
+    public func languageNative(_ language: Language) -> String {
+        switch language {
+        case .french: "Français"
+        case .english: "English"
+        case .vietnamese: "Tiếng Việt"
+        }
+    }
 
     public var recents: String { pick("Recent", "Récents", "Gần đây") }
     public var searchEmpty: String {
@@ -125,8 +133,9 @@ public struct Copy: Equatable, Sendable {
     public var dictionarySettings: String { pick("Settings", "Réglages", "Cài đặt") }
     public var searchIn: String { pick("Search in", "Chercher dans", "Tra trong") }
     public var meaningsIn: String { pick("Meanings in", "Sens en", "Nghĩa bằng") }
-    /// Les deux langues de sens d'un mot.
-    public var bothLanguages: String { pick("Both", "Les deux", "Cả hai") }
+    public var reorderHint: String {
+        pick("Tap to tick. Hold and drag to reorder.", "Touchez pour cocher. Maintenez et glissez pour ranger.", "Chạm để tích. Giữ và kéo để đổi thứ tự.")
+    }
 
     /// La catégorie d'un sens, dans la langue de l'interface. Le lexique
     /// l'écrit en vietnamien (« Danh từ ») ou en français (« Nom commun ») :

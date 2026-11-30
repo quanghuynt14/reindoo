@@ -14,8 +14,8 @@ import Testing
 
     @Test func theSearchOffersVietnameseAsAThirdLanguage() throws {
         let app = try vietnamese()
-        #expect(try app.state("languages.3.label") == Harness.copy.languageShort(.vietnamese))
-        #expect(try app.state("languages.3.isSelected") == true)
+        #expect(try app.state("searchLanguages.2.label") == "Tiếng Việt")
+        #expect(try app.state("searchLanguages.2.isSelected") == true)
         #expect(try app.state("prompt") == Harness.copy.searchPrompt(.vietnamese))
     }
 

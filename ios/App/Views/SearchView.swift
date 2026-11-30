@@ -4,6 +4,7 @@ import SwiftUI
 struct SearchView: View {
     let model: SearchViewModel
     let title: String
+    @State private var showsSettings = false
 
     var body: some View {
         let state = model.state
@@ -39,43 +40,114 @@ struct SearchView: View {
         )
         .toolbar {
             HerdToolbarItem()
-            // Un seul bouton réglages : où chercher, et la langue des sens.
-            // L'invite du champ dit déjà où l'on cherche.
+            // Un seul bouton réglages. Il ouvre un petit panneau sous le
+            // doigt : où l'on cherche → en quoi on lit.
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Section(state.searchInTitle) {
-                        Picker(state.searchInTitle, selection: Binding(get: { state.language }, set: { model.send(.setLanguage($0)) })) {
-                            ForEach(state.languages, id: \.language) { option in
-                                Text(option.label).tag(option.language)
-                            }
-                        }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
-                    }
-                    Section(state.meaningsTitle) {
-                        Picker(state.meaningsTitle, selection: Binding(
-                            get: { state.meanings.first(where: \.isSelected)?.language },
-                            set: { model.send(.showLanguages($0)) }
-                        )) {
-                            ForEach(state.meanings, id: \.language) { option in
-                                Text(option.label).tag(option.language)
-                            }
-                        }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
-                    }
-                } label: {
+                Button { showsSettings = true } label: {
                     Label(state.settingsTitle, systemImage: "slider.horizontal.3")
                 }
                 .accessibilityIdentifier("search.settings")
+                .popover(isPresented: $showsSettings) {
+                    LanguageSettings(model: model)
+                        .presentationCompactAdaptation(.popover)
+                }
             }
         }
         .onSubmit(of: .search) { model.send(.submit) }
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
-        .sensoryFeedback(.selection, trigger: state.language)
-        .sensoryFeedback(.selection, trigger: state.meanings)
-        .onAppear { model.send(.appear) }
+        .onAppear {
+            model.send(.appear)
+            #if DEBUG
+            // `-settings` : le panneau ouvert, pour la capture.
+            if ProcessInfo.processInfo.arguments.contains("-settings") { showsSettings = true }
+            #endif
+        }
+    }
+}
+
+/// Deux colonnes de trois langues, une flèche entre elles. Toucher coche ;
+/// maintenir et glisser range. Le haut passe devant.
+private struct LanguageSettings: View {
+    let model: SearchViewModel
+
+    var body: some View {
+        let state = model.state
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 4) {
+                LanguageColumn(
+                    title: state.searchInTitle, options: state.searchLanguages, id: "search",
+                    toggle: { model.send(.toggleSearch($0)) },
+                    move: { model.send(.moveSearch(from: $0, to: $1)) }
+                )
+                Image(systemName: "arrow.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 74)
+                    .accessibilityHidden(true)
+                LanguageColumn(
+                    title: state.meaningsTitle, options: state.meaningLanguages, id: "meanings",
+                    toggle: { model.send(.toggleMeaning($0)) },
+                    move: { model.send(.moveMeaning(from: $0, to: $1)) }
+                )
+            }
+            Text(state.reorderHint)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+        }
+        .padding(.vertical, 12)
+        .frame(width: 340)
+        .sensoryFeedback(.selection, trigger: state.searchLanguages)
+        .sensoryFeedback(.selection, trigger: state.meaningLanguages)
+    }
+}
+
+private struct LanguageColumn: View {
+    let title: String
+    let options: [SearchViewModel.LanguageOption]
+    let id: String
+    let toggle: (Language) -> Void
+    let move: (Int, Int) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+            List {
+                ForEach(options, id: \.language) { option in
+                    HStack(spacing: 8) {
+                        // La poignée dit qu'on peut glisser.
+                        Image(systemName: "line.3.horizontal")
+                            .font(.footnote)
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                        Text(option.label)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 0)
+                        Image(systemName: "checkmark")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .opacity(option.isSelected ? 1 : 0)
+                    }
+                    .contentShape(.rect)
+                    .onTapGesture { toggle(option.language) }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(option.isSelected ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityIdentifier("\(id).\(option.language.rawValue)")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+                }
+                .onMove { source, destination in
+                    if let from = source.first { move(from, destination) }
+                }
+            }
+            .listStyle(.plain)
+            .scrollDisabled(true)
+            .frame(height: 44 * 3)
+        }
     }
 }
 
