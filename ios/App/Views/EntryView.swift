@@ -326,20 +326,3 @@ struct FlowLayout: Layout {
         return (CGSize(width: widest, height: y + rowHeight), origins)
     }
 }
-
-/// « EN », « VI » : la langue d'une ligne, en petit, devant elle.
-private struct LanguageTag: View {
-    let text: String
-
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text)
-            .font(.caption2.weight(.bold).monospaced())
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(.tertiary, lineWidth: 1))
-            .accessibilityHidden(true)
-    }
-}

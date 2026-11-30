@@ -170,6 +170,7 @@ jobs:
           shoot real-vi-solution  -query solution
           looks="light"
           shoot real-vi-maison    -query mais -do moveMeaning -doInput '{"from":2,"to":0}'
+          shoot vi-history        -fixture returning -tab history
           ls -la build/Build/Products/Debug-iphonesimulator/Reindoo.app/lexicon.sqlite
       - name: Essayer les gestes
         if: false

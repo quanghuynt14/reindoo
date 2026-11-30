@@ -224,6 +224,8 @@ import Testing
         #expect(try app.state("items.0.word") == "élève")
         #expect(try app.state("items.0.gloss") == "học sinh")
         #expect(try app.state("items.0.languageLabel") == "Pháp")
+        #expect(try app.state("items.0.languageTag") == "FR")
+        #expect(try app.state("items.0.meanings.0.text") == "học sinh")
         #expect(try app.state("emptyMessage", as: String.self) == nil)
 
         try app.do("remove", #"{"word":"élève","language":"french"}"#)

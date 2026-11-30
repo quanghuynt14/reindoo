@@ -181,9 +181,15 @@ struct WordRow: View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.gap) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(word)
-                        .font(Theme.headword(.title3))
-                        .foregroundStyle(.primary)
+                    // La langue du mot, contre le mot ; celle de chaque
+                    // sens, devant le sens. Au bord droit, loin de tout,
+                    // on ne savait plus ce qu'elle désignait.
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(word)
+                            .font(Theme.headword(.title3))
+                            .foregroundStyle(.primary)
+                        if let badge { LanguageTag(badge) }
+                    }
                     if let detail {
                         Text(detail)
                             .font(.subheadline)
@@ -192,11 +198,7 @@ struct WordRow: View {
                     }
                     ForEach(meanings, id: \.self) { meaning in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            if let tag = meaning.tag {
-                                Text(tag)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
+                            if let tag = meaning.tag { LanguageTag(tag) }
                             Text(meaning.text)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -205,11 +207,6 @@ struct WordRow: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let badge {
-                    Text(badge)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
                 // Le signe du système pour « ceci s'ouvre ».
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
