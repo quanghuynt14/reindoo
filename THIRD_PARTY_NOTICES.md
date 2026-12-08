@@ -20,7 +20,19 @@ The data lives in [dictionnaire](https://github.com/quanghuynt14/dictionnaire) (
 
 ### Reindoo Hán Việt
 
-Reindoo Hán Việt, the Chinese–Vietnamese edition, bundles entries compiled by [dictionnaire](https://github.com/quanghuynt14/dictionnaire) in the same way, from Wiktionary, under the same license. Its app icon is derived from Reindoo's by `ios/scripts/han-icon.py`; the 漢 seal is drawn stroke by stroke, without a font.
+Reindoo Hán Việt, the Chinese–Vietnamese edition, bundles entries compiled by [dictionnaire](https://github.com/quanghuynt14/dictionnaire) in the same way, from the Vietnamese and English Wiktionaries, under the same license. Meanings taken from the English Wiktionary are marked EN. Hán Việt readings come from the English Wiktionary too.
+
+- Simplified and traditional spellings are matched with the character tables of [OpenCC](https://github.com/BYVoid/OpenCC), under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- Words are ranked by the Chinese and Vietnamese lists of [FrequencyWords](https://github.com/hermitdave/FrequencyWords), under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/).
+
+For the 5,000 most frequent words of each direction, the app shows an entry written for it: 4,996 Chinese–Vietnamese and 4,999 Vietnamese–Chinese. Claude Opus drafted them from the Wiktionaries and from Chinese–Vietnamese sentence pairs, then a second Claude pass checked them. The TED Talks pairs only helped choose meanings: no TED sentence is published. The examples:
+
+- Chinese–Vietnamese: 5,879 Chinese sentences from Wiktionary and 566 from [Tatoeba](https://tatoeba.org), under the [Creative Commons Attribution 2.0 France License](https://creativecommons.org/licenses/by/2.0/fr/), each with a Vietnamese translation written for Reindoo.
+- Vietnamese–Chinese: 508 sentences from Tatoeba, and 11,056 short sentences written with Claude.
+
+The data lives in [dictionnaire](https://github.com/quanghuynt14/dictionnaire) (`data/han-zh.jsonl`, `data/han-vz.jsonl`).
+
+Its app icon is derived from Reindoo's by `ios/scripts/han-icon.py`; the 漢 seal is drawn stroke by stroke, without a font.
 
 ## SQLite
 
