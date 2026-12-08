@@ -176,11 +176,11 @@ import Testing
     @Test func completionsFollowThePinyinTypedSoFar() throws {
         let app = try han()
         try app.do("setQuery", try encoded("nih"))
-        #expect(try app.state("completions") == ["你好"])
+        #expect(try app.words("completions") == ["你好"])
         try app.do("setQuery", try encoded("sh"))
-        #expect(try app.state("completions") == ["是", "十", "事"])
+        #expect(try app.words("completions") == ["是", "十", "事"])
         try app.do("setQuery", try encoded("你"))
-        #expect(try app.state("completions") == ["你好"])
+        #expect(try app.words("completions") == ["你好"])
     }
 
     @Test func vietnameseIsExplainedInChineseAndKeepsItsBareTypingRule() throws {
