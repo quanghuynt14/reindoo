@@ -57,12 +57,23 @@ public struct Copy: Equatable, Sendable {
     public var tabSearch: String { pick("Dictionary", "Dictionnaire", "Từ điển") }
     public var tabReview: String { pick("Reels", "Reels", "Lướt ôn") }
     public var tabHistory: String { pick("History", "Historique", "Lịch sử") }
+    public var tabTalk: String { pick("Talk", "Parler", "Giao tiếp") }
 
     // MARK: Chercher
 
     public func searchPrompt(_ language: Language) -> String {
         let name = languageInline(language)
         return pick("Look up a \(name) word", "Chercher un mot \(name)", "Tra từ \(name)")
+    }
+
+    public var searchPromptEverywhere: String {
+        pick("Look up a word in any language", "Chercher un mot, toutes langues", "Tra từ, mọi ngôn ngữ")
+    }
+    /// Le nom d'une langue, seul sur sa ligne, dans la langue de
+    /// l'interface : « Tiếng Pháp », « Anglais », « Vietnamese ».
+    public func languageName(_ language: Language) -> String {
+        let name = languageInline(language)
+        return name.prefix(1).uppercased() + name.dropFirst()
     }
 
     public var recents: String { pick("Recent", "Récents", "Gần đây") }
@@ -118,9 +129,62 @@ public struct Copy: Equatable, Sendable {
     public var synonyms: String { pick("Synonyms", "Synonymes", "Đồng nghĩa") }
     public var antonyms: String { pick("Antonyms", "Antonymes", "Trái nghĩa") }
     public var derived: String { pick("Derived words", "Dérivés", "Từ phái sinh") }
-    /// Au-dessus des sens écrits pour l'app, puis de ceux du Wiktionnaire.
-    public var ownSenses: String { "Reindoo" }
-    public var wiktionarySenses: String { pick("From Wiktionary", "Du Wiktionnaire", "Từ Wiktionary") }
+    /// Quand l'entrée lit deux langues de sens, chacune a son titre : son
+    /// nom, rien d'autre. D'où vient le sens ne sert pas à qui le lit.
+    public func sensesHeading(_ language: Language) -> String { languageName(language) }
+    /// Le menu de la page Dictionnaire : où chercher, et dans quelle langue
+    /// lire les sens.
+    public var dictionarySettings: String { pick("Settings", "Réglages", "Cài đặt") }
+    public var searchIn: String { pick("Search in", "Chercher dans", "Tra trong") }
+    public var meaningsIn: String { pick("Meanings in", "Sens en", "Nghĩa bằng") }
+    public var reorderHint: String {
+        pick("Tap to tick. Hold and drag to reorder.", "Touchez pour cocher. Maintenez et glissez pour ranger.", "Chạm để tích. Giữ và kéo để đổi thứ tự.")
+    }
+
+    /// La catégorie d'un sens, dans la langue de l'interface. Le lexique
+    /// l'écrit en vietnamien (« Danh từ ») ou en français (« Nom commun ») :
+    /// un francophone qui lit « Danh từ » au-dessus d'« Échelle » ne sait pas
+    /// que c'est un nom. Une catégorie inconnue rend nil et reste dans le sens.
+    public func partOfSpeech(_ raw: String) -> String? {
+        let labels: [(names: Set<String>, english: String, french: String, vietnamese: String)] = [
+            (["Danh từ", "Nom", "Nom commun"], "Noun", "Nom", "Danh từ"),
+            (["Danh từ riêng", "Nom propre"], "Proper noun", "Nom propre", "Danh từ riêng"),
+            (["Động từ", "Verbe"], "Verb", "Verbe", "Động từ"),
+            (["Ngoại động từ"], "Transitive verb", "Verbe transitif", "Ngoại động từ"),
+            (["Nội động từ"], "Intransitive verb", "Verbe intransitif", "Nội động từ"),
+            (["Động từ phản thân"], "Reflexive verb", "Verbe pronominal", "Động từ phản thân"),
+            (["Trợ động từ"], "Auxiliary verb", "Auxiliaire", "Trợ động từ"),
+            (["Tính từ", "Adjectif"], "Adjective", "Adjectif", "Tính từ"),
+            (["Phó từ", "Adverbe"], "Adverb", "Adverbe", "Phó từ"),
+            (["Đại từ", "Pronom"], "Pronoun", "Pronom", "Đại từ"),
+            (["Giới từ", "Préposition"], "Preposition", "Préposition", "Giới từ"),
+            (["Liên từ", "Conjonction"], "Conjunction", "Conjonction", "Liên từ"),
+            (["Thán từ", "Interjection"], "Interjection", "Interjection", "Thán từ"),
+            (["Từ viết tắt"], "Abbreviation", "Abréviation", "Từ viết tắt"),
+            (["Particule"], "Particle", "Particule", "Trợ từ"),
+            (["Classificateur"], "Classifier", "Classificateur", "Loại từ"),
+            (["Locution"], "Phrase", "Locution", "Cụm từ"),
+            (["Thành ngữ"], "Idiom", "Expression", "Thành ngữ"),
+            (["Tục ngữ", "Proverbe"], "Proverb", "Proverbe", "Tục ngữ"),
+            (["Số từ", "Numéral"], "Numeral", "Numéral", "Số từ"),
+            (["Từ hạn định", "Déterminant"], "Determiner", "Déterminant", "Từ hạn định"),
+            (["Mạo từ"], "Article", "Article", "Mạo từ"),
+            (["Tiền tố", "Préfixe"], "Prefix", "Préfixe", "Tiền tố"),
+            (["Hậu tố", "Suffixe"], "Suffix", "Suffixe", "Hậu tố"),
+        ]
+        guard let label = labels.first(where: { $0.names.contains(raw) }) else { return nil }
+        return pick(label.english, label.french, label.vietnamese)
+    }
+    /// L'étiquette courte devant une ligne de glose : « EN », « FR », « VI ».
+    /// Un code, pas un mot : il se lit pareil dans les trois interfaces.
+    public func languageTag(_ language: Language) -> String {
+        switch language {
+        case .french: "FR"
+        case .english: "EN"
+        case .vietnamese: "VI"
+        case .chinese: "ZH"
+        }
+    }
 
     // MARK: Historique
 
@@ -184,6 +248,166 @@ public struct Copy: Equatable, Sendable {
     public var sceneTitle: String { pick("Scene", "Décor", "Cảnh nền") }
     public var scenePerWord: String { pick("One per word", "Un par mot", "Mỗi từ một cảnh") }
     public var sceneColours: String { pick("Plain colours", "Couleurs unies", "Màu trơn") }
+
+    // MARK: Giao tiếp
+
+    public var talkIntro: String {
+        pick(
+            "Before a hard conversation, or after an argument: pick the moment that looks like yours.",
+            "Avant une conversation difficile, ou après une dispute : choisissez le moment qui ressemble au vôtre.",
+            "Trước một cuộc nói chuyện khó, hay sau một trận cãi nhau: hãy chọn khoảnh khắc giống với bạn."
+        )
+    }
+
+    /// Les quatre cartes du premier passage : qui sont les deux voix, et
+    /// pourquoi personne ne sera noté.
+    public var talkWelcome: [String] {
+        [
+            pick(
+                "Everyone has two voices. The jackal judges: « Tu es toujours en retard ! » The giraffe says what is going on inside: « J'étais inquiète, je t'attendais. »",
+                "Chacun a deux voix. Le chacal juge : « Tu es toujours en retard ! » La girafe dit ce qui se passe en elle : « J'étais inquiète, je t'attendais. »",
+                "Ai cũng có hai giọng nói. Chó rừng phán xét: « Tu es toujours en retard ! » Hươu nói điều đang diễn ra bên trong: « J'étais inquiète, je t'attendais. »"
+            ),
+            pick(
+                "The jackal isn't bad. He is hurt or tired, and he shouts because something he needs is missing. Here nobody chases him away: the giraffe listens to him and finds that need.",
+                "Le chacal n'est pas méchant. Il est blessé ou fatigué, et il crie parce qu'il lui manque quelque chose. Ici, personne ne le chasse : la girafe l'écoute et trouve ce besoin.",
+                "Chó rừng không xấu. Nó bị tổn thương hoặc mệt mỏi, và nó la lên vì đang thiếu một điều nó cần. Ở đây không ai đuổi nó đi: hươu lắng nghe nó và tìm ra nhu cầu ấy."
+            ),
+            pick(
+                "There are no grades here. Each answer shows you something: what the jackal meant, and the French the giraffe uses to say it. Take your time, skip what you like.",
+                "Ici, pas de note. Chaque réponse vous montre quelque chose : ce que le chacal voulait dire, et le français que la girafe emploie pour le dire. Prenez votre temps, passez ce que vous voulez.",
+                "Ở đây không có điểm số. Mỗi câu trả lời cho bạn thấy một điều: chó rừng thật ra muốn nói gì, và tiếng Pháp mà hươu dùng để nói điều đó. Cứ thong thả, muốn bỏ qua câu nào cũng được."
+            ),
+            pick(
+                "When to come here? Before a hard conversation, after an argument, or when something keeps going round in your head. Pick the situation that looks like yours.",
+                "Quand venir ici ? Avant une conversation difficile, après une dispute, ou quand quelque chose vous tourne dans la tête. Choisissez la situation qui ressemble à la vôtre.",
+                "Khi nào thì vào đây? Trước một cuộc nói chuyện khó, sau một trận cãi nhau, hay khi có điều gì cứ lởn vởn trong đầu. Hãy chọn tình huống giống với bạn."
+            ),
+        ]
+    }
+    public var talkWelcomeTitle: String { pick("Two voices", "Les deux voix", "Hai giọng nói") }
+    public var talkWelcomeLength: String { pick("1 min, to start", "1 min, pour commencer", "1 phút, để bắt đầu") }
+    public var talkWelcomeDone: String { pick("Choose a situation", "Choisir une situation", "Chọn một tình huống") }
+
+    public func intent(_ intent: Intent) -> (title: String, when: String) {
+        switch intent {
+        case .feel: (
+            pick("Knowing what I feel", "Savoir ce que je ressens", "Hiểu mình đang cảm thấy gì"),
+            pick("When something is bothering you, before you talk about it.", "Quand quelque chose vous travaille, avant d'en parler.", "Khi có điều gì làm bạn bận lòng, trước khi nói ra.")
+        )
+        case .reproach: (
+            pick("Saying what's wrong", "Dire ce qui ne va pas", "Nói ra điều không ổn"),
+            pick("When someone annoys you and you want to say it without hurting.", "Quand quelqu'un vous agace et que vous voulez le dire sans blesser.", "Khi ai đó làm bạn bực và bạn muốn nói ra mà không làm tổn thương.")
+        )
+        case .worry: (
+            pick("Saying you're worried", "Dire son inquiétude", "Nói ra nỗi lo"),
+            pick("When fear comes out as anger.", "Quand la peur sort en colère.", "Khi nỗi sợ bật ra thành cơn giận.")
+        )
+        case .ask: (
+            pick("Asking for what you need", "Demander ce dont on a besoin", "Đề nghị điều mình cần"),
+            pick("When you don't dare to ask.", "Quand vous n'osez pas demander.", "Khi bạn không dám mở lời.")
+        )
+        case .opinion: (
+            pick("Giving your opinion", "Donner son avis", "Nói lên ý kiến"),
+            pick("When you disagree, or have something hard to say.", "Quand vous n'êtes pas d'accord, ou que vous avez quelque chose de difficile à dire.", "Khi bạn không đồng ý, hay có điều khó nói.")
+        )
+        case .help: (
+            pick("Being there for someone", "Être là pour quelqu'un", "Ở bên ai đó"),
+            pick("When someone is struggling and you want to help.", "Quand quelqu'un va mal et que vous voulez l'aider.", "Khi ai đó đang khó khăn và bạn muốn giúp.")
+        )
+        case .refuse: (
+            pick("Saying no", "Dire non", "Nói không"),
+            pick("When you want to refuse without lying or feeling guilty.", "Quand vous voulez refuser sans mentir ni culpabiliser.", "Khi bạn muốn từ chối mà không phải nói dối hay áy náy.")
+        )
+        case .criticism: (
+            pick("Hearing a criticism", "Recevoir une critique", "Đón nhận lời chê"),
+            pick("When a remark stings.", "Quand une remarque vous pique.", "Khi một lời nhận xét làm bạn nhói lòng.")
+        )
+        case .repair: (
+            pick("Making amends", "Réparer", "Hàn gắn"),
+            pick("When you've hurt someone without meaning to.", "Quand vous avez blessé quelqu'un sans le vouloir.", "Khi bạn vô tình làm ai đó tổn thương.")
+        )
+        case .hint: (
+            pick("Hearing what isn't said", "Entendre ce qui n'est pas dit", "Nghe ra điều không nói"),
+            pick("When a remark has a second meaning.", "Quand une remarque a un double sens.", "Khi một câu nói có ẩn ý.")
+        )
+        case .agree: (
+            pick("Getting out of a disagreement", "Sortir d'un désaccord", "Thoát khỏi bất đồng"),
+            pick("When you each want something different.", "Quand vous voulez chacun autre chose.", "Khi mỗi người muốn một điều khác nhau.")
+        )
+        }
+    }
+    public var talkMix: String { pick("Mixed replay", "Pêle-mêle", "Ôn trộn") }
+    public func talkMixLines(_ count: Int) -> String {
+        pick("\(count) lines from these stories", "\(count) répliques de ces histoires", "\(count) câu từ các chuyện này")
+    }
+    public var giraffe: String { pick("Giraffe", "Girafe", "Hươu") }
+    public var jackal: String { pick("Jackal", "Chacal", "Chó rừng") }
+    public var sortQuestion: String { pick("Giraffe or jackal?", "Girafe ou chacal ?", "Hươu hay chó rừng?") }
+    public var sortHint: String { pick("← jackal · giraffe →", "← chacal · girafe →", "← chó rừng · hươu →") }
+    public var rewriteQuestion: String { pick("What would the giraffe say?", "Que dirait la girafe ?", "Hươu sẽ nói thế nào?") }
+    public var bodyQuestion: String { pick("Where do you feel it?", "Où le sent-on ?", "Cảm thấy ở đâu?") }
+    public var needQuestion: String { pick("Which need do they share?", "Quel besoin partagent-ils ?", "Hai bạn chung nhu cầu nào?") }
+    public var hintQuestion: String { pick("What's behind it?", "Qu'y a-t-il derrière ?", "Đằng sau câu này là gì?") }
+    public var continueHint: String { pick("Swipe up to go on", "Glissez vers le haut pour continuer", "Vuốt lên để đọc tiếp") }
+    public var heard: String { pick("Heard", "Bien entendu", "Nghe ra rồi") }
+    /// Une réponse à côté n'est pas une faute : on montre ce qu'il fallait entendre.
+    public func otherWay(_ kind: Beat.Kind) -> String {
+        switch kind {
+        case .body: pick("Here's the expression", "Voici l'expression", "Đây là thành ngữ")
+        case .need: pick("Here's the need they share", "Voici le besoin commun", "Đây là nhu cầu chung")
+        case .hint: pick("Here's what the giraffe hears", "Voici ce qu'entend la girafe", "Đây là điều hươu nghe thấy")
+        default: pick("Here's how the giraffe would say it", "Voici comment la girafe le dirait", "Hươu sẽ nói thế này")
+        }
+    }
+    public var giraffeWouldSay: String { pick("The giraffe would say", "La girafe dirait", "Hươu sẽ nói") }
+    public var giraffeFrench: String { pick("The giraffe's French", "Le français de la girafe", "Tiếng Pháp của hươu") }
+    public var lookUp: String { pick("Look it up", "Voir dans le dictionnaire", "Tra từ điển") }
+    public var writeOwn: String { pick("And you, how would you say it?", "Et vous, comment le diriez-vous ?", "Còn bạn, bạn sẽ nói thế nào?") }
+    public var writePlaceholder: String { pick("Your line, in French", "Votre phrase, en français", "Câu của bạn, bằng tiếng Pháp") }
+    public var keep: String { pick("Keep", "Garder", "Lưu") }
+    public var rereadOwn: String { pick("Read your line again:", "Relisez votre phrase :", "Đọc lại câu của bạn:") }
+    public func check(_ part: Part) -> String {
+        switch part {
+        case .observation: pick("I said what happened, without judging", "J'ai dit ce qui s'est passé, sans juger", "Mình đã nói chuyện gì xảy ra, không phán xét")
+        case .feeling: pick("I said what I feel", "J'ai dit ce que je ressens", "Mình đã nói mình cảm thấy gì")
+        case .need: pick("I said what I need", "J'ai dit ce dont j'ai besoin", "Mình đã nói mình cần gì")
+        case .request: pick("I asked for something they can do, or refuse", "J'ai demandé quelque chose de faisable, qu'on peut refuser", "Mình đã đề nghị một việc làm được, và người kia có thể từ chối")
+        }
+    }
+    public func wasVoice(_ voice: Voice) -> String {
+        switch voice {
+        case .giraffe: pick("It's the giraffe", "C'est la girafe", "Đây là hươu")
+        case .jackal: pick("It's the jackal", "C'est le chacal", "Đây là chó rừng")
+        }
+    }
+    public func part(_ part: Part) -> String {
+        switch part {
+        case .observation: pick("Observation", "Observation", "Quan sát")
+        case .feeling: pick("Feeling", "Sentiment", "Cảm xúc")
+        case .need: pick("Need", "Besoin", "Nhu cầu")
+        case .request: pick("Request", "Demande", "Lời đề nghị")
+        }
+    }
+    public var storyEnd: String { pick("End of the story", "Fin de l'histoire", "Hết chuyện") }
+    public var pileRight: String { pick("Heard", "Bien entendues", "Đã nghe ra") }
+    public var pileWrong: String { pick("To hear again", "À réentendre", "Nghe lại") }
+    /// Ni faute ni reproche : une carte passée attend, voilà tout.
+    public var pileSkipped: String { pick("Not yet", "Pas encore", "Chưa đến") }
+    public var pileOwn: String { pick("In your words", "Avec vos mots", "Bằng lời của bạn") }
+    public var formsTitle: String { pick("The giraffe's French in this story", "Le français de la girafe dans cette histoire", "Tiếng Pháp của hươu trong chuyện này") }
+    public var playAgain: String { pick("Play again", "Rejouer", "Chơi lại") }
+    public var talkReview: String { pick("Lines to hear again", "Répliques à réentendre", "Nghe lại các câu") }
+    public func talkReviewCount(_ count: Int) -> String {
+        pick(
+            count == 1 ? "1 line" : "\(count) lines",
+            count == 1 ? "1 réplique" : "\(count) répliques",
+            "\(count) câu"
+        )
+    }
+    public func talkLines(_ total: Int) -> String {
+        pick("\(total) lines", "\(total) répliques", "\(total) câu")
+    }
 
     // MARK: L'app
 

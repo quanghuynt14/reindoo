@@ -21,6 +21,10 @@ on:
         description: Branche de dictionnaire pour Reindoo Hán Việt (vide = variable DICTIONNAIRE_HAN_BRANCH, sinon han)
         type: string
         default: ""
+      dictionnaire:
+        description: Branche de dictionnaire pour le lexique (essayer une branche avant qu'elle rejoigne main)
+        type: string
+        default: main
 
 jobs:
   # Rapide et bon marché : tourne à chaque push.
@@ -47,12 +51,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: dictionnaire, main
+        env:
+          BRANCH: ${{ inputs.dictionnaire || 'main' }}
         run: |
           set -euo pipefail
-          sha=$(git ls-remote https://github.com/quanghuynt14/dictionnaire.git refs/heads/main | cut -f1)
+          sha=$(git ls-remote https://github.com/quanghuynt14/dictionnaire.git "refs/heads/$BRANCH" | cut -f1)
           test -n "$sha"
           echo "DICTIONNAIRE_REF=$sha" >> "$GITHUB_ENV"
-          echo "dictionnaire @ $sha" >> "$GITHUB_STEP_SUMMARY"
+          echo "dictionnaire @ $BRANCH $sha" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
       - id: cache
         uses: actions/cache@v4
@@ -205,6 +211,16 @@ jobs:
       - name: Lexique Hán à sa place
         if: needs.lexicon-han.result == 'success'
         run: mv ios/Han/Resources/lexicon-han.sqlite ios/Han/Resources/lexicon.sqlite
+      # Les dessins se peignent ici, une fois, pas sur le téléphone.
+      - name: Peindre les dessins
+        run: swift run --package-path ios/Core -c release sketch-stills ios/App/Resources/Sketches
+      # Les mêmes dessins servent à « Parler » dans rappel, qui ne peut pas les
+      # peindre : son serveur n'a pas CoreGraphics.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sketches
+          path: ios/App/Resources/Sketches
+          retention-days: 14
       - run: brew install xcodegen
       - name: Générer et construire
         working-directory: ios
@@ -339,6 +355,9 @@ jobs:
         with:
           name: lexicon
           path: ios/App/Resources
+      # Les dessins se peignent ici, une fois, pas sur le téléphone.
+      - name: Peindre les dessins
+        run: swift run --package-path ios/Core -c release sketch-stills ios/App/Resources/Sketches
       - run: brew install xcodegen
       - name: Construire
         working-directory: ios
@@ -402,6 +421,9 @@ jobs:
         with:
           name: lexicon
           path: ios/App/Resources
+      # Les dessins se peignent ici, une fois, pas sur le téléphone.
+      - name: Peindre les dessins
+        run: swift run --package-path ios/Core -c release sketch-stills ios/App/Resources/Sketches
       - run: brew install xcodegen
       - name: Archiver et envoyer
         working-directory: ios

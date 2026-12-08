@@ -27,6 +27,45 @@ public enum Edition: String, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// Les onglets. Les histoires de Parler sont en français : l'édition Hán
+    /// ne l'a pas.
+    public var tabs: [AppModel.Tab] {
+        switch self {
+        case .reindoo: [.search, .review, .talk, .history]
+        case .han: [.search, .review, .history]
+        }
+    }
+
+    /// Les langues de sens, dans l'ordre par défaut du réglage. Le vietnamien
+    /// d'abord : c'est la langue de Huy.
+    var meaningDefaults: [Language] {
+        switch self {
+        case .reindoo: [.vietnamese, .french, .english]
+        case .han: [.vietnamese, .chinese, .english]
+        }
+    }
+
+    /// La langue des sens sans marque d'un mot de cette langue : le
+    /// vietnamien pour un mot étranger ; pour un mot vietnamien, le français
+    /// chez reindoo, le chinois chez Hán.
+    func home(of language: Language) -> Language {
+        switch self {
+        case .reindoo: language == .vietnamese ? .french : .vietnamese
+        case .han: language == .vietnamese ? .chinese : .vietnamese
+        }
+    }
+
+    /// La troisième langue d'une entrée : celle des sens marqués [EN] ou [FR],
+    /// et de l'anglais que portent les sens reindoo. Chez Hán, l'anglais, par
+    /// où le Wiktionnaire anglais complète le vietnamien.
+    func third(of language: Language) -> Language {
+        let home = home(of: language)
+        switch self {
+        case .reindoo: return languages.first { $0 != language && $0 != home }!
+        case .han: return .english
+        }
+    }
+
     /// Les langues que ce lexique sert vraiment. Le fichier Việt–Trung peut
     /// manquer encore : on ne propose pas un dictionnaire vide. Un lexique
     /// vide de tout garde la liste entière, plutôt que rien.

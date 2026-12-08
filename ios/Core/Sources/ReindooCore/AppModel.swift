@@ -6,7 +6,7 @@ import Observation
 @MainActor
 @Observable
 public final class AppModel: Introspectable {
-    public enum Tab: String, Codable, Sendable, CaseIterable { case search, review, history }
+    public enum Tab: String, Codable, Sendable, CaseIterable { case search, review, talk, history }
 
     public struct State: Codable, Equatable, Sendable {
         public var tab: Tab = .search
@@ -31,11 +31,12 @@ public final class AppModel: Introspectable {
     }
 
     public private(set) var state = State()
-    public private(set) var stacks: [Tab: [EntryViewModel]] = [.search: [], .review: [], .history: []]
+    public private(set) var stacks: [Tab: [EntryViewModel]] = [.search: [], .review: [], .talk: [], .history: []]
 
     @ObservationIgnored public private(set) var search: SearchViewModel!
     @ObservationIgnored public private(set) var review: ReviewViewModel!
     @ObservationIgnored public private(set) var history: HistoryViewModel!
+    @ObservationIgnored public private(set) var talk: TalkViewModel!
 
     private let lexicon: Lexicon
     public let user: UserStore
@@ -66,9 +67,19 @@ public final class AppModel: Introspectable {
         let revisits: (String, Language) -> Void = { [weak self] word, language in
             self?.push(word, language, remembers: false)
         }
-        search = SearchViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, open: looksUp)
+        search = SearchViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, edition: edition, open: looksUp)
         review = ReviewViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, shuffle: shuffle, chance: chance, open: revisits)
-        history = HistoryViewModel(lexicon: lexicon, user: user, copy: copy, open: revisits) { [weak self] in self?.countPending() }
+        // Un mot ouvert depuis une histoire s'affiche par-dessus elle : on ne
+        // quitte pas l'histoire pour un mot. Un renvoi suivi depuis cette
+        // entrée la remplace. Les histoires sont en français : l'édition Hán
+        // n'a pas l'onglet (voir `tabs`).
+        talk = TalkViewModel(user: user, copy: copy) { [weak self] word in
+            EntryViewModel(
+                query: word, language: .french, languages: languages, edition: edition, lexicon: lexicon, user: user, copy: copy, remembers: false,
+                open: { word, _ in self?.talk.send(.lookUp(word)) }
+            )
+        }
+        history = HistoryViewModel(lexicon: lexicon, user: user, copy: copy, edition: edition, open: revisits) { [weak self] in self?.countPending() }
         refresh()
     }
 
@@ -95,7 +106,7 @@ public final class AppModel: Introspectable {
 
     private func push(_ word: String, _ language: Language, remembers: Bool) {
         let entry = EntryViewModel(
-            query: word, language: language, languages: languages, lexicon: lexicon, user: user, copy: copy, remembers: remembers,
+            query: word, language: language, languages: languages, edition: edition, lexicon: lexicon, user: user, copy: copy, remembers: remembers,
             // Un renvoi suivi depuis une entrée garde la règle de son onglet.
             open: { [weak self] word, language in self?.push(word, language, remembers: remembers) }
         )
@@ -107,7 +118,7 @@ public final class AppModel: Introspectable {
     /// changer pendant qu'il était couvert.
     private func refresh() {
         state.depth = stack.count
-        state.tabs = Tab.allCases.map {
+        state.tabs = edition.tabs.map {
             TabOption(tab: $0, label: label($0), isSelected: $0 == state.tab)
         }
         countPending()
@@ -115,6 +126,7 @@ public final class AppModel: Introspectable {
             switch state.tab {
             case .search: search.send(.appear)
             case .review: review.send(.appear)
+            case .talk: talk.send(.appear)
             case .history: history.send(.appear)
             }
         }
@@ -124,6 +136,7 @@ public final class AppModel: Introspectable {
         switch tab {
         case .search: copy.tabSearch
         case .review: copy.tabReview
+        case .talk: copy.tabTalk
         case .history: copy.tabHistory
         }
     }
@@ -136,13 +149,16 @@ public final class AppModel: Introspectable {
 
     public var nodeName: String { "app" }
     public func nodeState() throws -> Data { try Input.encode(state) }
-    public var nodeActions: [(name: String, input: String)] { [("selectTab", "{name: search|review|history}"), ("back", "")] }
+    public var nodeActions: [(name: String, input: String)] { [("selectTab", "{name: \(tabNames)}"), ("back", "")] }
+
+    private var tabNames: String { edition.tabs.map(\.rawValue).joined(separator: "|") }
 
     public var childNode: (any Introspectable)? {
         if let top = stack.last { return top }
         switch state.tab {
         case .search: return search
         case .review: return review
+        case .talk: return talk
         case .history: return history
         }
     }
@@ -151,8 +167,8 @@ public final class AppModel: Introspectable {
         switch action {
         case "selectTab":
             let name = try Input.decode(Input.Name.self, input, action: action, expected: "{name}").name
-            guard let tab = Tab(rawValue: name) else {
-                throw IntrospectionError.badInput(action: action, expected: "{name: search|review|history}")
+            guard let tab = Tab(rawValue: name), edition.tabs.contains(tab) else {
+                throw IntrospectionError.badInput(action: action, expected: "{name: \(tabNames)}")
             }
             send(.selectTab(tab))
         case "back": send(.back)

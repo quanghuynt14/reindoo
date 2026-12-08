@@ -21,6 +21,11 @@ public final class EntryViewModel: Introspectable, Identifiable {
         /// « Phồn thể: 學 », la graphie traditionnelle. Absente ailleurs.
         public var traditional: String?
         public var translated = ""
+        /// Les deux autres langues en tête : la ligne du dessus, puis celle-ci,
+        /// chacune avec son étiquette. Sans seconde langue, pas d'étiquette.
+        public var translatedTag: String?
+        public var alsoTranslated: String?
+        public var alsoTranslatedTag: String?
         /// « allions » est une forme de « aller ».
         public var matchedNote: String?
         public var alsoFromTitle = ""
@@ -56,13 +61,23 @@ public final class EntryViewModel: Introspectable, Identifiable {
 
     public struct SenseState: Codable, Equatable, Sendable {
         /// Sa place dans l'entrée, de 0 : les numéros recommencent à 1 sous
-        /// le titre du Wiktionnaire, l'index, lui, ne se répète pas.
+        /// chaque langue, l'index, lui, ne se répète pas.
         public var index: Int
         public var number: Int
-        /// Le titre à poser au-dessus de ce sens, quand une partie commence :
-        /// les sens reindoo d'abord, ceux du Wiktionnaire ensuite.
+        /// Le nom de la langue, au-dessus du premier sens de chacune, quand
+        /// l'entrée en montre deux.
         public var heading: String?
+        /// La langue de la glose : la marque [EN] ou [FR] est ôtée du texte
+        /// et passe ici.
+        public var language: Language
+        /// La catégorie (« Nom », « Verbe »), dans la langue de l'interface,
+        /// quand elle change : posée au-dessus du sens, pas dedans.
+        public var category: String?
         public var explain: String
+        /// Le même sens dans l'autre langue, sous la glose (entrées reindoo) :
+        /// l'anglais sous le français, ou l'inverse si l'anglais passe devant.
+        public var also: String?
+        public var alsoTag: String?
         public var note: String?
         public var examples: [Example]
         public var synonymsTitle: String
@@ -88,17 +103,22 @@ public final class EntryViewModel: Introspectable, Identifiable {
     private let open: (String, Language) -> Void
     private let user: UserStore
     private let languages: [Language]
+    private let edition: Edition
+    private let copy: Copy
+    private var entry: Entry?
     private var typed = ""
 
     /// `remembers` : chercher un mot l'inscrit à l'historique ; le revoir en
     /// révision, non — sinon réviser changerait l'ordre de ce qu'on révise.
     init(
-        query: String, language: Language, languages: [Language], lexicon: Lexicon, user: UserStore, copy: Copy, remembers: Bool,
+        query: String, language: Language, languages: [Language], edition: Edition, lexicon: Lexicon, user: UserStore, copy: Copy, remembers: Bool,
         open: @escaping (String, Language) -> Void
     ) {
         self.open = open
         self.user = user
         self.languages = languages
+        self.edition = edition
+        self.copy = copy
         state.language = language
         state.likeLabel = copy.like
         state.listenLabel = copy.listen
@@ -116,23 +136,10 @@ public final class EntryViewModel: Introspectable, Identifiable {
             state.ipa = entry.ipa.joined(separator: " · ")
             state.hanViet = entry.hanViet.isEmpty ? nil : copy.hanViet(entry.hanViet)
             state.traditional = entry.traditional.map(copy.traditional)
-            state.translated = entry.translated
+            self.entry = entry
             state.matchedNote = matchedForm.map { copy.matchedForm($0, entry.word) }
             state.alsoFrom = alsoFrom
-            // Sans entrée reindoo, rien ne change : pas de titre, une seule suite.
-            let hasOwn = entry.explains.contains(where: \.isOwn)
-            var number = 0
-            state.senses = entry.explains.enumerated().map { index, sense in
-                let starts = index == 0 || entry.explains[index - 1].isOwn != sense.isOwn
-                number = starts ? 1 : number + 1
-                return SenseState(
-                    index: index, number: number,
-                    heading: hasOwn && starts ? (sense.isOwn ? copy.ownSenses : copy.wiktionarySenses) : nil,
-                    explain: sense.explain, note: sense.note, examples: sense.exampleSentences,
-                    synonymsTitle: copy.synonyms, synonyms: sense.synonyms,
-                    antonymsTitle: copy.antonyms, antonyms: sense.antonyms
-                )
-            }
+            layout()
             state.derived = entry.derived
             state.wiki = entry.wiki
             state.memo = MemoState(entry.memo, word: entry.word, copy: copy)
@@ -155,6 +162,177 @@ public final class EntryViewModel: Introspectable, Identifiable {
                 state.hint = copy.notFoundNoHint
             }
         }
+    }
+
+    /// Les sens et la tête, selon les langues montrées.
+    private func layout() {
+        guard let entry else { return }
+        let shown = Self.read(entry, edition: edition, copy: copy, user: user)
+        state.senses = shown.senses
+        state.translated = shown.top.first?.text ?? Text.withoutAsides(entry.translated)
+        let tops = Self.topLines(shown, copy: copy)
+        state.translatedTag = tops.first?.tag
+        state.alsoTranslated = tops.count > 1 ? tops[1].text : nil
+        state.alsoTranslatedTag = tops.count > 1 ? tops[1].tag : nil
+    }
+
+    /// Les sens d'un mot tels que le réglage les veut lire. Un seul choix
+    /// pour tout le dictionnaire, fait dans le panneau de la page : l'ordre
+    /// des langues de sens, et celles qu'on lit. La liste des complétions le
+    /// suit aussi.
+    static func read(_ entry: Entry, edition: Edition, copy: Copy, user: UserStore) -> Glosses {
+        let choice = LanguageChoice.meanings(user, edition)
+        let order = choice.order.filter { $0 != entry.language }
+        let available = glosses(of: entry, edition: edition, copy: copy, order: order, hidden: []).languages
+        // Aucune langue cochée que ce mot a (seul l'anglais coché, pour un
+        // mot anglais) : on lit tout, plutôt qu'une page vide.
+        let read = available.filter(choice.checked.contains)
+        let hidden = read.isEmpty ? [] : Set(available).subtracting(read)
+        return glosses(of: entry, edition: edition, copy: copy, order: order, hidden: hidden)
+    }
+
+    /// Les lignes du haut, chacune derrière son étiquette — même seule :
+    /// partout, un sens porte la marque de sa langue.
+    static func topLines(_ shown: Glosses, copy: Copy) -> [(tag: String?, text: String)] {
+        shown.top.map { (copy.languageTag($0.language), $0.text) }
+    }
+
+    /// Les sens, rangés par langue dans l'ordre choisi ; dans une langue, ceux
+    /// de reindoo avant ceux du Wiktionnaire. Huy apprend les trois ensemble :
+    /// « maison » se lit en vietnamien, puis en anglais, ou l'inverse.
+    /// Une entrée d'une seule partie n'a pas de titre, comme avant.
+    struct Glosses {
+        var senses: [EntryViewModel.SenseState]
+        /// Les langues de sens que l'entrée a, dans l'ordre choisi.
+        var languages: [Language]
+        /// Les lignes du haut, une par langue montrée, deux au plus.
+        var top: [(language: Language, text: String)]
+    }
+
+    static func glosses(of entry: Entry, edition: Edition, copy: Copy, order: [Language], hidden: Set<Language> = []) -> Glosses {
+        let home = edition.home(of: entry.language)
+        let third = edition.third(of: entry.language)
+        let rank = { (language: Language) in order.firstIndex(of: language) ?? order.count }
+        struct Part {
+            var own: Bool
+            var language: Language
+            var sense: Sense
+            var explain: String
+            /// Le même sens dans une autre langue, sous la glose.
+            var also: (language: Language, text: String)?
+        }
+        var parts: [Part] = entry.explains.map { sense in
+            let english = sense.en?.isEmpty == false ? sense.en : nil
+            if !sense.isOwn, let mark = Text.foreignMark(sense.explain) {
+                return Part(own: false, language: mark.language, sense: sense, explain: mark.explain)
+            }
+            return Part(own: sense.isOwn, language: home, sense: sense, explain: sense.explain,
+                        also: english.map { (third, $0) })
+        }
+        let languages = [home, third]
+            .filter { language in parts.contains { $0.language == language || ($0.also != nil && language == third) } }
+            .sorted { rank($0) < rank($1) }
+        let summaries = [home, third].reduce(into: [Language: String]()) { out, language in
+            out[language] = summary(parts.map { ($0.own, $0.language, $0.explain, $0.also?.text) }, of: language, home: home, entry: entry)
+        }
+
+        parts = parts.compactMap { part in
+            var part = part
+            if part.also.map({ hidden.contains($0.language) }) == true { part.also = nil }
+            guard part.own, let also = part.also else {
+                return hidden.contains(part.language) ? nil : part
+            }
+            // Un sens reindoo porte le français et l'anglais. La langue placée
+            // devant passe en glose, l'autre dessous ; cachée, elle s'efface.
+            let category = part.explain.hasPrefix("(") ? String(part.explain.prefix { $0 != ")" }) + ") " : ""
+            if hidden.contains(part.language) || rank(also.language) < rank(part.language) {
+                let french = Text.bareSense(part.explain)
+                part.also = hidden.contains(part.language) || french.isEmpty ? nil : (part.language, french)
+                part.language = also.language
+                part.explain = category + also.text
+            }
+            return part
+        }
+
+        func group(_ part: Part) -> Int { rank(part.language) * 2 + (part.own ? 0 : 1) }
+        // Tri stable : l'ordre des sens dans une partie ne bouge pas.
+        let sorted = parts.enumerated().sorted { (group($0.element), $0.offset) < (group($1.element), $1.offset) }.map(\.element)
+        // Les titres et les numéros suivent la langue, pas la source.
+        let many = Set(sorted.map(\.language)).count > 1
+
+        var number = 0
+        var lastCategory: String?
+        let senses = sorted.enumerated().map { index, part in
+            let starts = index == 0 || sorted[index - 1].language != part.language
+            number = starts ? 1 : number + 1
+            // « (Danh từ) Échelle. » : la catégorie sort du sens et se pose
+            // au-dessus, une fois par suite de sens de même catégorie.
+            var explain = part.explain
+            var category: String?
+            if let (raw, rest) = Text.leadingGroup(part.explain), let label = copy.partOfSpeech(raw) {
+                explain = rest
+                category = starts || label != lastCategory ? label : nil
+                lastCategory = label
+            } else {
+                lastCategory = nil
+            }
+            // La note est écrite en français : elle part avec le français.
+            let french = part.language == home || part.also?.language == home
+            return SenseState(
+                index: index, number: number,
+                heading: many && starts ? copy.sensesHeading(part.language) : nil,
+                language: part.language, category: category, explain: explain,
+                also: part.also?.text, alsoTag: part.also.map { copy.languageTag($0.language) },
+                note: part.own && !french ? nil : part.sense.note,
+                examples: part.sense.exampleSentences,
+                synonymsTitle: copy.synonyms, synonyms: part.sense.synonyms,
+                antonymsTitle: copy.antonyms, antonyms: part.sense.antonyms
+            )
+        }
+
+        let top = languages.filter { !hidden.contains($0) }
+            .compactMap { language in summaries[language].map { (language, $0) } }
+        return Glosses(senses: senses, languages: languages, top: Array(top.prefix(2)))
+    }
+
+    /// La ligne courte d'une langue. Dans la langue du dictionnaire, c'est
+    /// `translated`, s'il en a un sens ; sinon `translated` a été tiré de
+    /// l'anglais. Ailleurs : l'anglais des sens reindoo d'abord, sinon les
+    /// premières gloses du Wiktionnaire.
+    private static func summary(
+        _ parts: [(own: Bool, language: Language, explain: String, english: String?)],
+        of language: Language, home: Language, entry: Entry
+    ) -> String? {
+        if language == home {
+            guard parts.contains(where: { $0.language == home }) else { return nil }
+            let line = Text.withoutAsides(entry.translated)
+            return line.isEmpty ? nil : line
+        }
+        return thirdSummary(parts, third: language)
+    }
+
+    /// La ligne courte dans la troisième langue : l'anglais des sens reindoo
+    /// d'abord, sinon les premières gloses du Wiktionnaire.
+    private static func thirdSummary(_ parts: [(own: Bool, language: Language, explain: String, english: String?)], third: Language) -> String? {
+        var lines: [String] = []
+        let own = parts.filter(\.own).compactMap(\.english)
+        let wiki = parts.filter { !$0.own && $0.language == third }.map { part in
+            // « calm; peaceful; at ease » : le premier mot suffit en tête.
+            // « Maison. Note d'usage : … » : la première phrase aussi.
+            let bare = Text.bareSense(part.explain)
+            let first = bare.components(separatedBy: ". ").first ?? bare
+            return String(first.split(separator: ";").first ?? "").trimmingCharacters(in: .whitespaces)
+        }
+        for line in (own.isEmpty ? wiki : own) {
+            let short = line.replacingOccurrences(of: #"\s*\([^)]*\)"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: CharacterSet(charactersIn: " ,;."))
+            // « Maison » deux fois, l'une avec un point : une seule ligne.
+            if !short.isEmpty, !lines.contains(where: { $0.caseInsensitiveCompare(short) == .orderedSame }) {
+                lines.append(short)
+            }
+            if lines.count == 3 { break }
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: " / ")
     }
 
     public func send(_ action: Action) {

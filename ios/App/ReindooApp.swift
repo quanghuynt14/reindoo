@@ -51,13 +51,18 @@ struct Launch {
         let session = Session(app: app)
         // `-language vietnamese` : le côté du dictionnaire, avant de chercher.
         if let language = argument("-language") { try? session.perform("setLanguage", input: json(["name": language])) }
+        // `-meanings english` : la langue des sens, réglée dans le menu de la
+        // page Dictionnaire. Elle reste d'un lancement à l'autre.
+        if let meanings = argument("-meanings") { try? session.perform("showLanguages", input: json(["name": meanings])) }
         if let tab = argument("-tab") { try? session.perform("selectTab", input: json(["name": tab])) }
         if let query = argument("-query") { try? session.perform("setQuery", input: json(["text": query])) }
         if let word = argument("-open") { try? session.perform("open", input: json(["word": word])) }
         // `-scene snow-pines` : le décor du reel, pour le photographier.
         if let scene = argument("-scene") { try? session.perform("setScene", input: json(["name": scene])) }
         // `-position 5` : fait défiler le reel carte par carte, comme un doigt.
-        if let action = argument("-do") { try? session.perform(action, input: nil) }
+        // `-do openElsewhere -doInput '{"name":"english"}'` : une action qui
+        // prend une entrée.
+        if let action = argument("-do") { try? session.perform(action, input: argument("-doInput")) }
         // `-answer knew|forgot` : la réponse sur la carte à l'écran, après `-do reveal`.
         if let answer = argument("-answer") { try? session.perform("answer", input: json(["name": answer])) }
         #endif

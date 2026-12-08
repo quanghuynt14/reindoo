@@ -9,7 +9,7 @@ struct HistoryView: View {
 
         List {
             ForEach(state.items) { item in
-                WordRow(word: item.word, detail: item.gloss, badge: item.languageLabel) {
+                WordRow(word: item.word, detail: item.meanings.isEmpty ? item.gloss : nil, meanings: item.meanings, badge: item.languageTag) {
                     model.send(.open(item.word, item.language))
                 }
                 .swipeActions {

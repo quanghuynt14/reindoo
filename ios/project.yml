@@ -45,6 +45,8 @@ targets:
         excludes:
           - Assets.xcassets
           - Resources/lexicon.sqlite
+          # Les dessins de Parler : l'édition Hán n'a pas l'onglet.
+          - Resources/Sketches
           - Resources/en.lproj
           - Resources/fr.lproj
           - Resources/vi.lproj

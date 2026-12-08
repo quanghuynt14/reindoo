@@ -6,8 +6,8 @@ import Testing
 /// chinois. Le même code que reindoo ; seule l'édition change.
 @MainActor
 @Suite struct HanEdition {
-    private func han(_ fixture: Fixture = .sample) throws -> Harness {
-        try Harness(fixture, edition: .han)
+    private func han(_ fixture: Fixture = .sample, searchIn: String? = nil) throws -> Harness {
+        try Harness(fixture, edition: .han, searchIn: searchIn)
     }
 
     private func encoded(_ text: String) throws -> String {
@@ -26,18 +26,54 @@ import Testing
     @Test func reindooStillOffersItsThreeLanguagesFrenchFirst() throws {
         let app = try Harness()
         #expect(try app.state("language") == "french")
-        #expect((try app.state("languages", as: [Any].self))?.count == 3)
+        #expect((try app.state("searchLanguages", as: [[String: Any]].self))?.compactMap { $0["language"] as? String }
+                == ["french", "english", "vietnamese"])
+        #expect((try app.state("meaningLanguages", as: [[String: Any]].self))?.compactMap { $0["language"] as? String }
+                == ["vietnamese", "french", "english"])
         #expect(app.app.languages == [.french, .english, .vietnamese])
+        #expect(app.app.state.tabs.map(\.tab) == [.search, .review, .talk, .history])
+    }
+
+    @Test func reindooNeverOffersChineseEvenFromAnOldSetting() throws {
+        let app = try Harness(searchIn: "all")
+        #expect(throws: IntrospectionError.self) { try app.do("toggleSearch", #"{"name":"chinese"}"#) }
+        #expect(throws: IntrospectionError.self) { try app.do("toggleMeaning", #"{"name":"chinese"}"#) }
+        #expect(throws: IntrospectionError.self) { try app.do("setLanguage", #"{"name":"chinese"}"#) }
+        #expect(LanguageChoice("chinese,english,-french", defaults: Edition.reindoo.languages).order == [.english, .french, .vietnamese])
     }
 
     @Test func hanOffersChineseThenVietnameseAndNothingElse() throws {
         let app = try han()
         #expect(try app.state("language") == "chinese")
-        #expect((try app.state("languages", as: [Any].self))?.count == 2)
-        #expect(try app.state("languages.0.label") == Harness.copy.languageShort(.chinese))
-        #expect(try app.state("languages.1.label") == Harness.copy.languageShort(.vietnamese))
+        #expect((try app.state("searchLanguages", as: [Any].self))?.count == 2)
+        #expect(try app.state("searchLanguages.0.label") == Harness.copy.languageName(.chinese))
+        #expect(try app.state("searchLanguages.1.label") == Harness.copy.languageName(.vietnamese))
+        #expect((try app.state("meaningLanguages", as: [[String: Any]].self))?.compactMap { $0["language"] as? String }
+                == ["vietnamese", "chinese", "english"])
         #expect(try app.state("prompt") == Harness.copy.searchPrompt(.chinese))
         #expect(throws: IntrospectionError.self) { try app.do("setLanguage", #"{"name":"french"}"#) }
+    }
+
+    @Test func hanHasNoTalkTabItsStoriesAreInFrench() throws {
+        let app = try han()
+        #expect(app.app.state.tabs.map(\.tab) == [.search, .review, .history])
+        #expect(throws: IntrospectionError.self) { try app.do("selectTab", #"{"name":"talk"}"#) }
+    }
+
+    @Test func hanSearchesBothLanguagesAtOnceWhenAsked() throws {
+        let app = try han(searchIn: "all")
+        #expect(try app.state("language", as: String.self) == nil)
+        try app.do("setQuery", try encoded("nih"))
+        #expect(try app.state("completions.0.word") == "你好")
+        #expect(try app.state("completions.0.tag") == "ZH")
+    }
+
+    @Test func aVietnameseWordIsExplainedInChineseUnderTheChineseTag() throws {
+        let app = try han()
+        try app.do("setLanguage", #"{"name":"vietnamese"}"#)
+        try app.search("ăn")
+        #expect(try app.state("translatedTag") == "ZH")
+        #expect(try app.state("senses.0.language") == "chinese")
     }
 
     @Test func theLabelsExistInTheThreeInterfaceLanguages() {

@@ -65,6 +65,34 @@ enum Text {
             .joined(separator: " / ")
     }
 
+    /// La première parenthèse d'un sens, et ce qui suit : « (Danh từ)
+    /// Échelle. » rend (« Danh từ », « Échelle. »).
+    static func leadingGroup(_ explain: String) -> (String, String)? {
+        guard explain.hasPrefix("("), let close = explain.firstIndex(of: ")") else { return nil }
+        let inside = String(explain[explain.index(after: explain.startIndex)..<close])
+        let rest = explain[explain.index(after: close)...].trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty ? nil : (inside, rest)
+    }
+
+    /// Une ligne de tête sans ses précisions entre parenthèses, même
+    /// imbriquées : « Thang ((nghĩa đen) & (nghĩa bóng)) » rend « Thang ».
+    /// Une partie qui n'était qu'une parenthèse reste telle quelle.
+    static func withoutAsides(_ line: String) -> String {
+        var out: [String] = []
+        for part in line.components(separatedBy: " / ") {
+            var depth = 0
+            var kept = ""
+            for character in part {
+                if character == "(" { depth += 1 } else if character == ")" { depth = max(depth - 1, 0) } else if depth == 0 { kept.append(character) }
+            }
+            kept = kept.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+                .trimmingCharacters(in: CharacterSet(charactersIn: " ,;:."))
+            let item = kept.isEmpty ? part.trimmingCharacters(in: .whitespaces) : kept
+            if !item.isEmpty, !out.contains(where: { $0.caseInsensitiveCompare(item) == .orderedSame }) { out.append(item) }
+        }
+        return out.joined(separator: " / ")
+    }
+
     /// Ce qu'un sens dit une fois ôtées ses étiquettes : « (Danh từ) Sao
     /// chổi. » rend « Sao chổi ». « (Danh từ) . » ne dit rien.
     static func bareSense(_ explain: String) -> String {
@@ -73,6 +101,24 @@ enum Text {
             text = text[text.index(after: close)...].drop { $0 == " " }
         }
         return text.trimmingCharacters(in: CharacterSet(charactersIn: " .;:,"))
+    }
+
+    /// La langue d'un sens du Wiktionnaire, quand ce n'est pas celle du
+    /// dictionnaire : « (Verbe) [EN] to owe » est anglais et se lit
+    /// « (Verbe) to owe ». La marque suit la catégorie, jamais ailleurs :
+    /// un [familier] au même endroit reste une étiquette.
+    static func foreignMark(_ explain: String) -> (language: Language, explain: String)? {
+        var rest = Substring(explain)
+        var head = ""
+        while rest.first == "(", let close = rest.firstIndex(of: ")") {
+            let after = rest.index(after: close)
+            head += String(rest[..<after]) + " "
+            rest = rest[after...].drop { $0 == " " }
+        }
+        let marks: [(String, Language)] = [("[EN]", .english), ("[FR]", .french)]
+        guard let (mark, language) = marks.first(where: { rest.hasPrefix($0.0) }) else { return nil }
+        let gloss = rest.dropFirst(mark.count).drop { $0 == " " }
+        return (language, head + String(gloss))
     }
 
     /// Un résumé tiré du premier sens lisible, quand la source n'en donne pas.

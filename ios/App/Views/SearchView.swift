@@ -4,19 +4,20 @@ import SwiftUI
 struct SearchView: View {
     let model: SearchViewModel
     let title: String
+    @State private var showsSettings = false
 
     var body: some View {
         let state = model.state
 
         List {
             if !state.query.isEmpty {
-                ForEach(state.completions, id: \.self) { word in
-                    WordRow(word: word) { model.send(.open(word)) }
+                ForEach(state.completions, id: \.self) { row in
+                    SearchRow(row: row) { model.send(.open(row.word, row.language)) }
                 }
             } else if !state.recents.isEmpty {
                 Section(state.recentsTitle) {
-                    ForEach(state.recents, id: \.self) { word in
-                        WordRow(word: word) { model.send(.open(word)) }
+                        ForEach(state.recents, id: \.self) { row in
+                            SearchRow(row: row) { model.send(.open(row.word, row.language)) }
                     }
                 }
             }
@@ -39,25 +40,131 @@ struct SearchView: View {
         )
         .toolbar {
             HerdToolbarItem()
-            // Toujours visible : la langue change le sens de tout l'écran.
+            // Un seul bouton réglages. Il ouvre un petit panneau sous le
+            // doigt : où l'on cherche → en quoi on lit.
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Picker(title, selection: Binding(get: { state.language }, set: { model.send(.setLanguage($0)) })) {
-                        ForEach(state.languages, id: \.language) { option in
-                            Text(option.label).tag(option.language)
-                        }
-                    }
-                } label: {
-                    Text(state.languages.first(where: \.isSelected)?.label ?? "")
-                        .fixedSize()
+                Button { showsSettings = true } label: {
+                    Label(state.settingsTitle, systemImage: "slider.horizontal.3")
+                }
+                .accessibilityIdentifier("search.settings")
+                .popover(isPresented: $showsSettings) {
+                    LanguageSettings(model: model)
+                        .presentationCompactAdaptation(.popover)
                 }
             }
         }
         .onSubmit(of: .search) { model.send(.submit) }
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
-        .sensoryFeedback(.selection, trigger: state.language)
-        .onAppear { model.send(.appear) }
+        .onAppear {
+            model.send(.appear)
+            #if DEBUG
+            // `-settings` : le panneau ouvert, pour la capture.
+            if ProcessInfo.processInfo.arguments.contains("-settings") { showsSettings = true }
+            #endif
+        }
+    }
+}
+
+/// Deux colonnes de trois langues, une flèche entre elles. Toucher coche ;
+/// maintenir et glisser range. Le haut passe devant.
+private struct LanguageSettings: View {
+    let model: SearchViewModel
+
+    var body: some View {
+        let state = model.state
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 4) {
+                LanguageColumn(
+                    title: state.searchInTitle, options: state.searchLanguages, id: "search",
+                    toggle: { model.send(.toggleSearch($0)) },
+                    move: { model.send(.moveSearch(from: $0, to: $1)) }
+                )
+                Image(systemName: "arrow.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 62)
+                    .accessibilityHidden(true)
+                LanguageColumn(
+                    title: state.meaningsTitle, options: state.meaningLanguages, id: "meanings",
+                    toggle: { model.send(.toggleMeaning($0)) },
+                    move: { model.send(.moveMeaning(from: $0, to: $1)) }
+                )
+            }
+            Text(state.reorderHint)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+        }
+        .padding(.vertical, 12)
+        .frame(width: 372)
+        .sensoryFeedback(.selection, trigger: state.searchLanguages)
+        .sensoryFeedback(.selection, trigger: state.meaningLanguages)
+    }
+}
+
+private struct LanguageColumn: View {
+    let title: String
+    let options: [SearchViewModel.LanguageOption]
+    let id: String
+    let toggle: (Language) -> Void
+    let move: (Int, Int) -> Void
+    private static let row: CGFloat = 46
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+            List {
+                ForEach(options, id: \.language) { option in
+                    HStack(spacing: 6) {
+                        // La poignée dit qu'on peut glisser.
+                        Image(systemName: "line.3.horizontal")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                        Text(option.label)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        Spacer(minLength: 0)
+                        Image(systemName: "checkmark")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .opacity(option.isSelected ? 1 : 0)
+                    }
+                    .frame(height: Self.row)
+                    .contentShape(.rect)
+                    .onTapGesture { toggle(option.language) }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(option.isSelected ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityIdentifier("\(id).\(option.language.rawValue)")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10))
+                }
+                .onMove { source, destination in
+                    if let from = source.first { move(from, destination) }
+                }
+            }
+            .listStyle(.plain)
+            .scrollDisabled(true)
+            // Des lignes de hauteur fixe, sans marge de défilement : les
+            // trois tiennent, la troisième n'est plus coupée.
+            .environment(\.defaultMinListRowHeight, Self.row)
+            .contentMargins(.vertical, 0, for: .scrollContent)
+            .frame(height: Self.row * 3 + 2)
+        }
+    }
+}
+
+/// Une ligne de recherche : le mot, son étiquette quand les langues se
+/// mêlent, et son sens dans les langues cochées.
+private struct SearchRow: View {
+    let row: SearchViewModel.Row
+    let action: () -> Void
+
+    var body: some View {
+        WordRow(word: row.word, meanings: row.meanings, badge: row.tag, action: action)
     }
 }
 
@@ -65,6 +172,8 @@ struct SearchView: View {
 struct WordRow: View {
     let word: String
     var detail: String?
+    /// Une ligne par langue de sens, chacune derrière son étiquette.
+    var meanings: [SearchViewModel.Meaning] = []
     var badge: String?
     let action: () -> Void
 
@@ -72,22 +181,32 @@ struct WordRow: View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.gap) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(word)
-                        .font(Theme.headword(.title3))
-                        .foregroundStyle(.primary)
+                    // La langue du mot, contre le mot ; celle de chaque
+                    // sens, devant le sens. Au bord droit, loin de tout,
+                    // on ne savait plus ce qu'elle désignait.
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(word)
+                            .font(Theme.headword(.title3))
+                            .foregroundStyle(.primary)
+                        if let badge { LanguageTag(badge) }
+                    }
                     if let detail {
                         Text(detail)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
+                    ForEach(meanings, id: \.self) { meaning in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            if let tag = meaning.tag { LanguageTag(tag) }
+                            Text(meaning.text)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(meanings.count > 1 ? 1 : 2)
+                        }
+                    }
                 }
                 Spacer(minLength: 0)
-                if let badge {
-                    Text(badge)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
                 // Le signe du système pour « ceci s'ouvre ».
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))

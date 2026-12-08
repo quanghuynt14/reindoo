@@ -8,7 +8,8 @@ struct EntryView: View {
         let state = model.state
 
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.section) {
+            // Entre deux cartes, peu d'air : elles se lisent comme une liste.
+            VStack(alignment: .leading, spacing: 14) {
                 switch state.status {
                 case .found: found(state)
                 case .notFound: notFound(state)
@@ -18,6 +19,7 @@ struct EntryView: View {
             .padding(.horizontal, Theme.margin)
             .padding(.vertical, Theme.gap)
         }
+        .background(Color(.systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Le cerveau, à côté du cœur : seulement pour un mot qui a une histoire.
@@ -94,11 +96,25 @@ struct EntryView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            Text(state.translated)
-                .font(.title2.weight(.medium))
-                .foregroundStyle(.tint)
-                .padding(.top, 6)
+            // Les deux autres langues, l'une sous l'autre, chacune étiquetée.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let tag = state.translatedTag { LanguageTag(tag) }
+                Text(state.translated)
+                    .font(.title2.weight(.medium))
+                    .foregroundStyle(.tint)
+            }
+            .padding(.top, 6)
+            if let also = state.alsoTranslated, let tag = state.alsoTranslatedTag {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    LanguageTag(tag)
+                    Text(also)
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("entry.alsoTranslated")
+            }
         }
+        .padding(.bottom, 10)
 
         if state.matchedNote != nil || !state.alsoFrom.isEmpty {
             VStack(alignment: .leading, spacing: Theme.gap) {
@@ -113,57 +129,17 @@ struct EntryView: View {
             }
         }
 
+        // Un sens, une carte : l'œil saute de l'une à l'autre sans lire ce
+        // qu'il y a entre. Le titre de langue, lui, reste sur le fond.
         ForEach(state.senses, id: \.index) { sense in
-            VStack(alignment: .leading, spacing: Theme.gap) {
+            VStack(alignment: .leading, spacing: 10) {
                 if let heading = sense.heading {
                     Text(heading)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .textCase(.uppercase)
+                        .font(.title3.weight(.bold))
                         .padding(.top, sense.index == 0 ? 0 : Theme.gap)
                         .accessibilityAddTraits(.isHeader)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    if state.senses.count > 1 {
-                        Text("\(sense.number)")
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    Text(sense.explain)
-                        .font(Theme.entryBody)
-                        .textSelection(.enabled)
-                }
-                ForEach(sense.examples, id: \.sourceSentence) { example in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(example.sourceSentence)
-                            .font(Theme.entryBody.italic())
-                        if let pinyin = example.pinyin {
-                            Text(pinyin)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(example.targetTranslation)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.leading, Theme.gap)
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(.quaternary).frame(width: 3)
-                    }
-                    .textSelection(.enabled)
-                }
-                if let note = sense.note {
-                    Label(note, systemImage: "lightbulb")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-                if !sense.synonyms.isEmpty {
-                    WordChips(title: sense.synonymsTitle, words: sense.synonyms) { model.send(.open($0)) }
-                }
-                if !sense.antonyms.isEmpty {
-                    WordChips(title: sense.antonymsTitle, words: sense.antonyms) { model.send(.open($0)) }
-                }
+                SenseCard(sense: sense, numbered: state.senses.count > 1) { model.send(.open($0)) }
             }
         }
 
@@ -210,6 +186,97 @@ struct EntryView: View {
                 Divider()
             }
         }
+    }
+}
+
+/// Un sens : la catégorie et le numéro en tête, la glose en gras, l'autre
+/// langue dessous, puis les exemples, plus petits, sous un trait. Ce qu'on
+/// cherche se lit d'abord ; le reste attend qu'on le veuille.
+private struct SenseCard: View {
+    let sense: EntryViewModel.SenseState
+    let numbered: Bool
+    let open: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if numbered || sense.category != nil {
+                HStack(spacing: 8) {
+                    if numbered {
+                        Text("\(sense.number)")
+                            .font(.footnote.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.tint)
+                            .frame(minWidth: 24, minHeight: 24)
+                            .background(.tint.opacity(0.12), in: .circle)
+                    }
+                    if let category = sense.category {
+                        Text(category)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(.fill.tertiary, in: .capsule)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(sense.explain)
+                    .font(.title3.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                if let also = sense.also, let tag = sense.alsoTag {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        LanguageTag(tag)
+                        Text(also)
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+            if !sense.examples.isEmpty {
+                Divider()
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(sense.examples, id: \.sourceSentence) { example in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(example.sourceSentence)
+                                .font(.system(.callout, design: .serif).weight(.medium))
+                            // La lecture d'une phrase chinoise, entre elle et sa traduction.
+                            if let pinyin = example.pinyin {
+                                Text(pinyin)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(example.targetTranslation)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                    }
+                }
+            }
+            if let note = sense.note {
+                Label {
+                    Text(note).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "lightbulb.fill").foregroundStyle(.yellow)
+                }
+                .font(.callout)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.yellow.opacity(0.12), in: .rect(cornerRadius: 12))
+                .textSelection(.enabled)
+            }
+            if !sense.synonyms.isEmpty {
+                WordChips(title: sense.synonymsTitle, words: sense.synonyms, open: open)
+            }
+            if !sense.antonyms.isEmpty {
+                WordChips(title: sense.antonymsTitle, words: sense.antonyms, open: open)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
     }
 }
 

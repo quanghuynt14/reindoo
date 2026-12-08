@@ -2,7 +2,7 @@ import ReindooCore
 import SwiftUI
 import UIKit
 
-/// Trois onglets, chacun avec sa pile. La vue ne décide de rien : elle lit
+/// Quatre onglets, chacun avec sa pile. La vue ne décide de rien : elle lit
 /// l'état de Core et lui renvoie des actions.
 struct RootView: View {
     let app: AppModel
@@ -19,6 +19,15 @@ struct RootView: View {
             }
             Tab(label(.review), systemImage: "rectangle.stack", value: AppModel.Tab.review) {
                 stack(.review) { ReviewView(model: app.review) }
+            }
+            // Parler se dessine à la main, comme tout ce qu'il y a dans l'onglet.
+            // L'édition Hán ne l'a pas : ses histoires sont en français.
+            if app.edition.tabs.contains(.talk) {
+                Tab(value: AppModel.Tab.talk) {
+                    stack(.talk) { TalkView(model: app.talk) }
+                } label: {
+                    Label { Text(label(.talk)) } icon: { Hand.glyph(.talk, size: 26) }
+                }
             }
             Tab(label(.history), systemImage: "clock", value: AppModel.Tab.history) {
                 stack(.history) { HistoryView(model: app.history) }
