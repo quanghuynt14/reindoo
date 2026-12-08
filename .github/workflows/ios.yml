@@ -17,6 +17,10 @@ on:
         description: Capturer les écrans de l'App Store (iPhone 6,9 pouces)
         type: boolean
         default: false
+      store_han:
+        description: Capturer les écrans de l'App Store de Reindoo Hán Việt
+        type: boolean
+        default: false
       han_branch:
         description: Branche de dictionnaire pour Reindoo Hán Việt (vide = variable DICTIONNAIRE_HAN_BRANCH, sinon han)
         type: string
@@ -401,6 +405,65 @@ jobs:
         with:
           name: store-screenshots
           path: ios/store
+
+  # Les écrans de l'App Store de Reindoo Hán Việt, en vietnamien et en
+  # anglais, les deux langues de sa fiche. Pas de dessins : pas de Parler.
+  store-han:
+    if: github.event_name == 'workflow_dispatch' && inputs.store_han
+    needs: [core, lexicon-han]
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lexicon-han
+          path: ios/Han/Resources
+      - run: mv ios/Han/Resources/lexicon-han.sqlite ios/Han/Resources/lexicon.sqlite
+      - run: brew install xcodegen
+      - name: Construire
+        working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild -project Reindoo.xcodeproj -scheme ReindooHan \
+            -sdk iphonesimulator -configuration Debug \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Capturer
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if 'Pro Max' in x['name']))")
+          xcrun simctl list devices available | grep "$device"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl ui "$device" appearance light
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          app=build/Build/Products/Debug-iphonesimulator/ReindooHan.app
+          id=com.reindoo.han
+          run() {
+            xcrun simctl terminate "$device" $id 2>/dev/null || true
+            xcrun simctl launch "$device" $id "$@" -AppleLanguages "($ui)" -AppleLocale "$locale"
+            sleep 5
+          }
+          shoot() { name=$1; shift; run "$@"; xcrun simctl io "$device" screenshot "store-han/$dir/$name.png"; }
+          for pair in vi:vi:vi_VN en-US:en:en_US; do
+            IFS=: read -r dir ui locale <<< "$pair"
+            mkdir -p "store-han/$dir"
+            # Un historique neuf par langue, rempli par de vraies recherches.
+            xcrun simctl uninstall "$device" $id 2>/dev/null || true
+            xcrun simctl install "$device" "$app"
+            for word in 你好 谢谢 朋友 "cảm ơn" 中国 "học sinh" 喜欢; do run -language all -open "$word"; done
+            shoot 1-entry   -language all -open 学习
+            shoot 2-search  -language all -query xuexi
+            shoot 3-vietnamese -language all -open "hạnh phúc"
+            shoot 4-reel    -tab review -scene aurora-snow
+            shoot 5-history -tab history
+          done
+          sips -g pixelWidth -g pixelHeight store-han/vi/1-entry.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-han-screenshots
+          path: ios/store-han
 
   # Une étiquette `ios-vX.Y.Z` : archiver, signer, envoyer sur TestFlight.
   # La signature est automatique, avec une clé d'API App Store Connect : aucun
