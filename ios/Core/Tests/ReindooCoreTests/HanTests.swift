@@ -113,6 +113,15 @@ import Testing
         #expect(try app.state("wiki") == "https://en.wiktionary.org/wiki/%E5%AD%A6%E7%94%9F#Chinese")
     }
 
+    @Test func theEnglishLineIsNotCutInsideAParenthesis() throws {
+        let app = try han()
+        try app.search("学生")
+        // « student (at a school; or a college); pupil » : le « ; » entre
+        // parenthèses ne coupe rien, la parenthèse part entière.
+        #expect(try app.state("alsoTranslated") == "student")
+        #expect(Text.asideless("China (a country in Asia; capital Beijing") == "China")
+    }
+
     @Test func aDeducibleChineseAddressIsNotStored() throws {
         let entry = Entry(word: "学生", language: .chinese, translated: "học sinh",
                           wiki: "https://en.wiktionary.org/wiki/%E5%AD%A6%E7%94%9F#Chinese", traditional: "學生")
@@ -273,6 +282,12 @@ import Testing
         #expect(Text.toneKey("ni hao") == nil)
         #expect(Text.toneKey("ni3") == nil)
         #expect(Text.toneKey("你好") == nil)
+    }
+
+    @Test func thePinyinGoesUnderTheChineseSentence() {
+        #expect(!Example(sourceSentence: "我是学生。", targetTranslation: "Tôi là học sinh.", pinyin: "Wǒ shì xuésheng.").pinyinReadsTranslation)
+        #expect(Example(sourceSentence: "Tôi ăn cơm.", targetTranslation: "我吃米饭。", pinyin: "Wǒ chī mǐfàn.").pinyinReadsTranslation)
+        #expect(!Example(sourceSentence: "Tôi ăn cơm.", targetTranslation: "我吃米饭。").pinyinReadsTranslation)
     }
 
     @Test func charactersAreTellable() {

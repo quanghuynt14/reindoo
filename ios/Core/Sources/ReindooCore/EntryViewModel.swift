@@ -319,13 +319,14 @@ public final class EntryViewModel: Introspectable, Identifiable {
         let wiki = parts.filter { !$0.own && $0.language == third }.map { part in
             // « calm; peaceful; at ease » : le premier mot suffit en tête.
             // « Maison. Note d'usage : … » : la première phrase aussi.
-            let bare = Text.bareSense(part.explain)
+            // Les parenthèses partent d'abord : un « ; » ou un « . » qu'elles
+            // contiennent ne coupe rien (« China (a country in Asia; …) »).
+            let bare = Text.asideless(Text.bareSense(part.explain))
             let first = bare.components(separatedBy: ". ").first ?? bare
             return String(first.split(separator: ";").first ?? "").trimmingCharacters(in: .whitespaces)
         }
         for line in (own.isEmpty ? wiki : own) {
-            let short = line.replacingOccurrences(of: #"\s*\([^)]*\)"#, with: "", options: .regularExpression)
-                .trimmingCharacters(in: CharacterSet(charactersIn: " ,;."))
+            let short = Text.asideless(line)
             // « Maison » deux fois, l'une avec un point : une seule ligne.
             if !short.isEmpty, !lines.contains(where: { $0.caseInsensitiveCompare(short) == .orderedSame }) {
                 lines.append(short)

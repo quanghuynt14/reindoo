@@ -74,19 +74,25 @@ enum Text {
         return rest.isEmpty ? nil : (inside, rest)
     }
 
+    /// Un texte sans ce qui est entre parenthèses, même imbriqué ou resté
+    /// ouvert : « China (a country in Asia; capital Beijing) » rend « China ».
+    static func asideless(_ text: String) -> String {
+        var depth = 0
+        var kept = ""
+        for character in text {
+            if character == "(" { depth += 1 } else if character == ")" { depth = max(depth - 1, 0) } else if depth == 0 { kept.append(character) }
+        }
+        return kept.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+            .trimmingCharacters(in: CharacterSet(charactersIn: " ,;:."))
+    }
+
     /// Une ligne de tête sans ses précisions entre parenthèses, même
     /// imbriquées : « Thang ((nghĩa đen) & (nghĩa bóng)) » rend « Thang ».
     /// Une partie qui n'était qu'une parenthèse reste telle quelle.
     static func withoutAsides(_ line: String) -> String {
         var out: [String] = []
         for part in line.components(separatedBy: " / ") {
-            var depth = 0
-            var kept = ""
-            for character in part {
-                if character == "(" { depth += 1 } else if character == ")" { depth = max(depth - 1, 0) } else if depth == 0 { kept.append(character) }
-            }
-            kept = kept.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
-                .trimmingCharacters(in: CharacterSet(charactersIn: " ,;:."))
+            let kept = asideless(part)
             let item = kept.isEmpty ? part.trimmingCharacters(in: .whitespaces) : kept
             if !item.isEmpty, !out.contains(where: { $0.caseInsensitiveCompare(item) == .orderedSame }) { out.append(item) }
         }

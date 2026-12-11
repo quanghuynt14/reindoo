@@ -240,8 +240,9 @@ private struct SenseCard: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(example.sourceSentence)
                                 .font(.system(.callout, design: .serif).weight(.medium))
-                            // La lecture d'une phrase chinoise, entre elle et sa traduction.
-                            if let pinyin = example.pinyin {
+                            // La lecture va sous la phrase chinoise, qu'elle
+                            // soit l'exemple ou sa traduction.
+                            if let pinyin = example.pinyin, !example.pinyinReadsTranslation {
                                 Text(pinyin)
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
@@ -249,6 +250,11 @@ private struct SenseCard: View {
                             Text(example.targetTranslation)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
+                            if let pinyin = example.pinyin, example.pinyinReadsTranslation {
+                                Text(pinyin)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)

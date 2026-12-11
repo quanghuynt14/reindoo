@@ -55,6 +55,12 @@ public struct Example: Codable, Equatable, Sendable {
         self.targetTranslation = targetTranslation
         self.pinyin = pinyin?.isEmpty == false ? pinyin : nil
     }
+
+    /// La phrase chinoise est la traduction : sous un mot vietnamien, « Tôi
+    /// ăn cơm. » puis « 我吃米饭。 ». La lecture va alors sous elle.
+    public var pinyinReadsTranslation: Bool {
+        pinyin != nil && !Text.hasHanzi(sourceSentence) && Text.hasHanzi(targetTranslation)
+    }
 }
 
 public struct Sense: Codable, Equatable, Sendable {
