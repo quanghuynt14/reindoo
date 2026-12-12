@@ -29,10 +29,10 @@ Since version 1.1, Reindoo Hán Việt, the Chinese–Vietnamese edition, bundle
 
 The examples:
 
-- Chinese–Vietnamese: 696 Chinese sentences from [Tatoeba](https://tatoeba.org), under the [Creative Commons Attribution 2.0 France License](https://creativecommons.org/licenses/by/2.0/fr/), each with a Vietnamese translation written for Reindoo.
+- Chinese–Vietnamese: 696 Chinese sentences from [Tatoeba](https://tatoeba.org), under the [Creative Commons Attribution 2.0 France License](https://creativecommons.org/licenses/by/2.0/fr/), each with a Vietnamese translation written for Reindoo, and 9,350 short sentences written with Claude. A sentence found in Wiktionary or in the TED Talks pairs was rejected and rewritten.
 - Vietnamese–Chinese: 508 sentences from Tatoeba, and 11,056 short sentences written with Claude.
 
-The data lives in [dictionnaire](https://github.com/quanghuynt14/dictionnaire) (`data/han-zh.jsonl`, `data/han-vz.jsonl`, `data/han-hanviet.jsonl`), built by `scripts/emit_han.py`.
+The data lives in [dictionnaire](https://github.com/quanghuynt14/dictionnaire) (`data/han-zh.jsonl`, `data/han-zh-examples.jsonl`, `data/han-vz.jsonl`, `data/han-hanviet.jsonl`), built by `scripts/emit_han.py`.
 
 Its app icon is derived from Reindoo's by `ios/scripts/han-icon.py`; the 漢 seal is drawn stroke by stroke, without a font.
 
