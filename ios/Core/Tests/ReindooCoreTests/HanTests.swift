@@ -49,7 +49,7 @@ import Testing
         #expect(try app.state("searchLanguages.0.label") == Harness.copy.languageName(.chinese))
         #expect(try app.state("searchLanguages.1.label") == Harness.copy.languageName(.vietnamese))
         #expect((try app.state("meaningLanguages", as: [[String: Any]].self))?.compactMap { $0["language"] as? String }
-                == ["vietnamese", "chinese", "english"])
+                == ["vietnamese", "chinese"], "pas d'anglais : Hán n'a que ses propres entrées")
         #expect(try app.state("prompt") == Harness.copy.searchPrompt(.chinese))
         #expect(throws: IntrospectionError.self) { try app.do("setLanguage", #"{"name":"french"}"#) }
     }
@@ -98,8 +98,8 @@ import Testing
         #expect(try app.state("hanViet") == Harness.copy.hanViet(["nhĩ hảo"]))
         #expect(try app.state("translated") == "xin chào")
         #expect(try app.state("senses.0.examples.0.sourceSentence") == "你好，我是老师。")
-        // Venu du Wiktionnaire vietnamien : l'adresse est gardée telle quelle.
-        #expect(try app.state("wiki") == "https://vi.wiktionary.org/wiki/%E4%BD%A0%E5%A5%BD#Ti%E1%BA%BFng_Quan_Tho%E1%BA%A1i")
+        // Rien du Wiktionnaire : pas de lien vers lui.
+        #expect(try app.state("wiki", as: String.self) == nil)
         #expect(try app.state("traditional", as: String.self) == nil, "même graphie : rien à montrer")
     }
 
@@ -109,17 +109,22 @@ import Testing
         #expect(try app.state("traditional") == Harness.copy.traditional("學生"))
         #expect(try app.state("senses.0.examples.0.pinyin") == "Wǒ shì xuésheng.")
         #expect(try app.state("senses.0.examples.0.targetTranslation") == "Tôi là học sinh.")
-        // Venu du Wiktionnaire anglais : l'adresse se déduit, rien n'est rangé.
-        #expect(try app.state("wiki") == "https://en.wiktionary.org/wiki/%E5%AD%A6%E7%94%9F#Chinese")
+
     }
 
-    @Test func theEnglishLineIsNotCutInsideAParenthesis() throws {
-        let app = try han()
-        try app.search("学生")
-        // « student (at a school; or a college); pupil » : le « ; » entre
-        // parenthèses ne coupe rien, la parenthèse part entière.
-        #expect(try app.state("alsoTranslated") == "student")
+    @Test func aParenthesisLeavesWholeEvenWithASemicolonInside() {
+        // « China (a country in Asia; capital Beijing) » : coupé au « ; »
+        // avant, il restait « China (a country in Asia ».
+        #expect(Text.asideless("China (a country in Asia; capital Beijing)") == "China")
         #expect(Text.asideless("China (a country in Asia; capital Beijing") == "China")
+    }
+
+    @Test func hanShowsNoEnglishEvenFromAnOldSetting() throws {
+        let app = try han()
+        #expect(throws: IntrospectionError.self) { try app.do("toggleMeaning", #"{"name":"english"}"#) }
+        try app.search("学生")
+        #expect(try app.state("alsoTranslated", as: String.self) == nil)
+        #expect(LanguageChoice("english,vietnamese,chinese", defaults: [.vietnamese, .chinese]).order == [.vietnamese, .chinese])
     }
 
     @Test func aDeducibleChineseAddressIsNotStored() throws {

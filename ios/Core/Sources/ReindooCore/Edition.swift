@@ -41,7 +41,7 @@ public enum Edition: String, Codable, Sendable, CaseIterable {
     var meaningDefaults: [Language] {
         switch self {
         case .reindoo: [.vietnamese, .french, .english]
-        case .han: [.vietnamese, .chinese, .english]
+        case .han: [.vietnamese, .chinese]
         }
     }
 
@@ -56,13 +56,14 @@ public enum Edition: String, Codable, Sendable, CaseIterable {
     }
 
     /// La troisième langue d'une entrée : celle des sens marqués [EN] ou [FR],
-    /// et de l'anglais que portent les sens reindoo. Chez Hán, l'anglais, par
-    /// où le Wiktionnaire anglais complète le vietnamien.
-    func third(of language: Language) -> Language {
+    /// et de l'anglais que portent les sens reindoo. Hán n'en a pas : depuis
+    /// 1.1, son dictionnaire n'est fait que de ses propres entrées, sans
+    /// l'anglais du Wiktionnaire.
+    func third(of language: Language) -> Language? {
         let home = home(of: language)
         switch self {
-        case .reindoo: return languages.first { $0 != language && $0 != home }!
-        case .han: return .english
+        case .reindoo: return languages.first { $0 != language && $0 != home }
+        case .han: return nil
         }
     }
 

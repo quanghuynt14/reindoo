@@ -158,13 +158,11 @@ jobs:
         working-directory: work/dictionnaire
         run: |
           set -euo pipefail
-          # Chaque langue a ses sources : `fetch.py` sans `--lang` saute le
-          # chinois (son dump anglais pèse 1,2 Go, filtré pendant qu'il arrive).
-          # LANG sur la ligne de make : celui du runner (C.UTF-8) gagnerait.
-          for lang in $HAN_LANGS; do
-            python3 scripts/fetch.py --lang "$lang"
-            make mongo LANG="$lang"
-          done
+          # Depuis Hán 1.1, le dictionnaire propre : nos seules entrées, rien
+          # du Wiktionnaire (emit_han.py). Ses sources sont petites : CC-CEDICT,
+          # les fréquences, la table OpenCC.
+          python3 scripts/fetch.py --lang han
+          python3 scripts/emit_han.py
           ls -la build
           # Sans une ligne chinoise, ce n'est pas le lexique Hán.
           count=$(cat build/mongo-*.ndjson | grep -c '"sourceLanguage": *"chinese"' || true)

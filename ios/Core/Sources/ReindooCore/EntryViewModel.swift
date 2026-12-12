@@ -227,12 +227,13 @@ public final class EntryViewModel: Introspectable, Identifiable {
                 return Part(own: false, language: mark.language, sense: sense, explain: mark.explain)
             }
             return Part(own: sense.isOwn, language: home, sense: sense, explain: sense.explain,
-                        also: english.map { (third, $0) })
+                        also: english.flatMap { text in third.map { ($0, text) } })
         }
-        let languages = [home, third]
+        let candidates = [home] + (third.map { [$0] } ?? [])
+        let languages = candidates
             .filter { language in parts.contains { $0.language == language || ($0.also != nil && language == third) } }
             .sorted { rank($0) < rank($1) }
-        let summaries = [home, third].reduce(into: [Language: String]()) { out, language in
+        let summaries = candidates.reduce(into: [Language: String]()) { out, language in
             out[language] = summary(parts.map { ($0.own, $0.language, $0.explain, $0.also?.text) }, of: language, home: home, entry: entry)
         }
 
