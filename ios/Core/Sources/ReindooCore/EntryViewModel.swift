@@ -30,6 +30,10 @@ public final class EntryViewModel: Introspectable, Identifiable {
         public var matchedNote: String?
         public var alsoFromTitle = ""
         public var alsoFrom: [String] = []
+        /// « went » est une forme de « go » : le mot de base et son sens,
+        /// sans avoir à l'ouvrir. Une ligne se touche pour l'ouvrir.
+        public var rootsTitle = ""
+        public var roots: [Root] = []
         public var senses: [SenseState] = []
         public var derivedTitle = ""
         public var derived: [String] = []
@@ -50,6 +54,12 @@ public final class EntryViewModel: Introspectable, Identifiable {
         public var suggestions: [String] = []
         /// Le mot manque ici, mais l'autre dictionnaire l'a.
         public var elsewhere: [Elsewhere] = []
+    }
+
+    public struct Root: Codable, Equatable, Sendable {
+        public var word: String
+        /// Ses sens dans les langues cochées, comme une ligne de recherche.
+        public var meanings: [SearchViewModel.Meaning]
     }
 
     public struct Elsewhere: Codable, Equatable, Sendable {
@@ -138,7 +148,11 @@ public final class EntryViewModel: Introspectable, Identifiable {
             state.traditional = entry.traditional.map(copy.traditional)
             self.entry = entry
             state.matchedNote = matchedForm.map { copy.matchedForm($0, entry.word) }
-            state.alsoFrom = alsoFrom
+            let roots = lexicon.roots(of: entry)
+            state.rootsTitle = copy.formOf(entry.word)
+            state.roots = roots.map { Root(word: $0.word, meanings: Self.meanings(of: $0, edition: edition, copy: copy, user: user)) }
+            // Un mot de base se lit avec son sens : il ne se répète pas en simple renvoi.
+            state.alsoFrom = alsoFrom.filter { word in !roots.contains { $0.word == word } }
             layout()
             state.derived = entry.derived
             state.wiki = entry.wiki
@@ -189,6 +203,15 @@ public final class EntryViewModel: Introspectable, Identifiable {
         let read = available.filter(choice.checked.contains)
         let hidden = read.isEmpty ? [] : Set(available).subtracting(read)
         return glosses(of: entry, edition: edition, copy: copy, order: order, hidden: hidden)
+    }
+
+    /// Les lignes de sens d'un mot, dans les langues cochées : celles d'une
+    /// ligne de recherche.
+    static func meanings(of entry: Entry, edition: Edition, copy: Copy, user: UserStore) -> [SearchViewModel.Meaning] {
+        let shown = read(entry, edition: edition, copy: copy, user: user)
+        let lines = topLines(shown, copy: copy).filter { !$0.text.isEmpty }.map { SearchViewModel.Meaning(tag: $0.tag, text: $0.text) }
+        if lines.isEmpty, !entry.translated.isEmpty { return [SearchViewModel.Meaning(text: Text.withoutAsides(entry.translated))] }
+        return lines
     }
 
     /// Les lignes du haut, chacune derrière son étiquette — même seule :

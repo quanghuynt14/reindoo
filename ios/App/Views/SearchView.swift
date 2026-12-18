@@ -33,8 +33,10 @@ struct SearchView: View {
             }
         }
         .navigationTitle(title)
+        // Revenu d'une entrée, le champ est vide et a le curseur : Core le dit.
         .searchable(
             text: Binding(get: { state.query }, set: { model.send(.setQuery($0)) }),
+            isPresented: Binding(get: { state.isFieldActive }, set: { model.send(.setFieldActive($0)) }),
             placement: .navigationBarDrawer(displayMode: .always),
             prompt: state.prompt
         )

@@ -39,6 +39,10 @@ public final class ReviewViewModel: Introspectable {
         public var closeLabel = ""
         /// La carte dont la note est ouverte, par-dessus le reel.
         public var memoCard: String?
+        /// Retirer un mot pour de bon : le bouton, la confirmation, l'annulation.
+        public var removeLabel = ""
+        public var removeMessage = ""
+        public var cancelLabel = ""
         public var listenLabel = ""
         public var readAloudLabel = ""
         public var optionsLabel = ""
@@ -74,6 +78,9 @@ public final class ReviewViewModel: Introspectable {
         public var ipa: String
         public var gloss: String
         public var example: Example?
+        /// Le mot de base d'une forme : « went » ne dit que « quá khứ của go »,
+        /// la carte donne aussi « go · đi ».
+        public var root: String? = nil
         public var isRevealed: Bool
         /// Le sens s'est déjà montré une fois. Le recacher ne relance pas
         /// l'attente : deviner, c'est fini pour cette carte.
@@ -98,6 +105,8 @@ public final class ReviewViewModel: Introspectable {
         public var recall: Recall? = nil
         /// Le tour d'où vient la carte.
         public var lap = 0
+        /// « Ne plus revoir « aller » ? » Seul un mot de l'historique se retire.
+        public var removeTitle: String? = nil
         /// La carte attend un geste : un mot de l'historique, sans réponse.
         /// Le sens n'a pas à être montré : on sait souvent dès le mot.
         public var asksRecall: Bool { kind == .word && recall == nil }
@@ -136,7 +145,15 @@ public final class ReviewViewModel: Introspectable {
         case hideMemo
         /// Répondre à une question.
         case choose(String?, Int)
+        /// Ouvrir l'entrée par-dessus le reel. Un glissement vers le bas la
+        /// referme et rend la même carte.
         case open(String?)
+        /// Suivre un renvoi depuis l'entrée ouverte : elle est remplacée.
+        case follow(String, Language)
+        case closeEntry
+        /// Retirer un mot du reel et de l'historique : un mot sans intérêt
+        /// n'a pas à revenir. Le chercher à nouveau le rend.
+        case remove(String?)
         /// Rebattre les cartes et repartir du début.
         case restart
         /// `word`, `colours`, ou l'identifiant d'un thème.
@@ -169,7 +186,9 @@ public final class ReviewViewModel: Introspectable {
     private let copy: Copy
     private let shuffle: ([SavedWord]) -> [SavedWord]
     private let chance: (Int) -> Int
-    private let open: (String, Language) -> Void
+    private let makeEntry: (String, Language) -> EntryViewModel
+    /// L'entrée ouverte depuis une carte, par-dessus le reel.
+    public private(set) var entry: EntryViewModel?
 
     private var filter: Language?
     private let languages: [Language]
@@ -187,7 +206,7 @@ public final class ReviewViewModel: Introspectable {
         lexicon: Lexicon, user: UserStore, copy: Copy, languages: [Language],
         shuffle: @escaping ([SavedWord]) -> [SavedWord],
         chance: @escaping (Int) -> Int,
-        open: @escaping (String, Language) -> Void
+        entry: @escaping (String, Language) -> EntryViewModel
     ) {
         self.lexicon = lexicon
         self.user = user
@@ -195,7 +214,7 @@ public final class ReviewViewModel: Introspectable {
         self.languages = languages
         self.shuffle = shuffle
         self.chance = chance
-        self.open = open
+        self.makeEntry = entry
         state.title = copy.tabReview
         state.sortTitle = copy.sortTitle
         state.filterTitle = copy.filterTitle
@@ -209,6 +228,9 @@ public final class ReviewViewModel: Introspectable {
         state.knewLabel = copy.knewIt
         state.forgotLabel = copy.again
         state.swipeHint = copy.swipeHint
+        state.removeLabel = copy.removeWord
+        state.removeMessage = copy.removeMessage
+        state.cancelLabel = copy.cancel
         lap = (try? user.setting(Self.lapSetting)).flatMap { $0.flatMap(Int.init) } ?? 0
         if let saved = try? user.setting(Self.directionSetting), let direction = Direction(rawValue: saved) {
             state.direction = direction
@@ -263,12 +285,8 @@ public final class ReviewViewModel: Introspectable {
         case .appear:
             if (try? user.history(limit: Self.deckLimit)) != dealtFrom {
                 deal()
-            } else if let liked = try? user.liked() {
-                // Le cœur a pu changer dans le détail d'un mot.
-                for index in state.cards.indices where state.cards[index].kind != .streak {
-                    let card = state.cards[index]
-                    state.cards[index].isLiked = liked.contains(WordKey(card.language, card.word))
-                }
+            } else {
+                refreshLikes()
             }
         case .cycleSort:
             let all = Sort.allCases
@@ -371,8 +389,60 @@ public final class ReviewViewModel: Introspectable {
             }
         case .open(let id):
             guard let index = index(of: id), state.cards[index].kind != .streak else { return }
-            open(state.cards[index].word, state.cards[index].language)
+            entry = makeEntry(state.cards[index].word, state.cards[index].language)
+        case .follow(let word, let language):
+            guard entry != nil else { return }
+            entry = makeEntry(word, language)
+        case .closeEntry:
+            guard entry != nil else { return }
+            entry = nil
+            refreshLikes()
+        case .remove(let id):
+            guard let index = index(of: id), state.cards[index].kind == .word else { return }
+            remove(at: index)
         }
+    }
+
+    /// Le cœur a pu changer dans le détail d'un mot.
+    private func refreshLikes() {
+        guard let liked = try? user.liked() else { return }
+        for index in state.cards.indices where state.cards[index].kind != .streak {
+            let card = state.cards[index]
+            state.cards[index].isLiked = liked.contains(WordKey(card.language, card.word))
+        }
+    }
+
+    /// Le mot quitte l'historique, et ses cartes à venir le paquet. Celles
+    /// déjà passées restent : on ne réécrit pas ce qu'on a vu. La carte
+    /// suivante prend la place.
+    private func remove(at index: Int) {
+        let card = state.cards[index]
+        let key = WordKey(card.language, card.word)
+        guard (try? user.forget(key)) != nil else { return }
+        dealtFrom = (try? user.history(limit: Self.deckLimit)) ?? []
+        if memoCard(isFor: key) { state.memoCard = nil }
+        // Les bornes d'abord : lire `state` pendant qu'on le modifie arrête l'app.
+        let from = min(index, state.position)
+        let doomed = state.cards.indices.filter { other in
+            other >= from && state.cards[other].kind != .streak && state.cards[other].kind != .discovery
+                && WordKey(state.cards[other].language, state.cards[other].word) == key
+        }
+        for other in doomed.reversed() { state.cards.remove(at: other) }
+        let remaining = (dealtFrom ?? []).contains { filter == nil || $0.key.language == filter }
+        guard remaining else {
+            // Plus rien à revoir : le reel le dit, comme au premier jour.
+            deal()
+            return
+        }
+        topUp()
+        let count = state.cards.count
+        state.position = min(state.position, max(count - 1, 0))
+        topUp()
+    }
+
+    private func memoCard(isFor key: WordKey) -> Bool {
+        guard let id = state.memoCard, let card = state.cards.first(where: { $0.id == id }) else { return false }
+        return WordKey(card.language, card.word) == key
     }
 
     private static let deckLimit = 500
@@ -503,6 +573,10 @@ public final class ReviewViewModel: Introspectable {
             hue: Self.hue(of: key), badge: badge, choices: [], picked: nil
         )
         card.memo = MemoState(entry.memo, word: entry.word, copy: copy)
+        if let root = lexicon.roots(of: entry, limit: 1).first {
+            card.root = "\(root.word) · \(Text.withoutAsides(root.translated))"
+        }
+        if kind == .word { card.removeTitle = copy.removeTitle(entry.word) }
         Self.dress(&card, in: state.scene)
         return card
     }
@@ -584,6 +658,7 @@ public final class ReviewViewModel: Introspectable {
         card.choices = choices
         card.picked = nil
         card.recall = nil
+        card.removeTitle = nil
         return card
     }
 
@@ -617,13 +692,13 @@ public final class ReviewViewModel: Introspectable {
 
     public var nodeName: String { "review" }
     public func nodeState() throws -> Data { try Input.encode(state) }
-    public var childNode: (any Introspectable)? { nil }
+    public var childNode: (any Introspectable)? { entry }
     public var nodeActions: [(name: String, input: String)] {
         [
             ("appear", ""), ("cycleSort", ""), ("setSort", "{name: random|newest|oldest}"),
             ("setFilter", "{name: all|\(names)}"), ("setPosition", "{index}"),
             ("reveal", "[{id}]"), ("unveil", "[{id}]"), ("flipDirection", ""), ("like", "[{id}]"), ("showMemo", "[{id}]"), ("hideMemo", ""), ("choose", "{index}"),
-            ("open", "[{id}]"), ("restart", ""), ("setScene", "{name: word|colours|<theme>}"),
+            ("open", "[{id}]"), ("closeEntry", ""), ("remove", "[{id}]"), ("restart", ""), ("setScene", "{name: word|colours|<theme>}"),
             ("answer", "{name: knew|forgot, id?}"),
         ]
     }
@@ -664,6 +739,8 @@ public final class ReviewViewModel: Introspectable {
         case "choose":
             send(.choose(nil, try Input.decode(Index.self, input, action: action, expected: "{index}").index))
         case "open": send(.open(try optionalID()))
+        case "closeEntry": send(.closeEntry)
+        case "remove": send(.remove(try optionalID()))
         case "answer":
             struct Answer: Decodable { var name: String; var id: String? }
             let expected = "{name: knew|forgot, id?}"

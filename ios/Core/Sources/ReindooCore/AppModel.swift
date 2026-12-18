@@ -68,7 +68,15 @@ public final class AppModel: Introspectable {
             self?.push(word, language, remembers: false)
         }
         search = SearchViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, edition: edition, open: looksUp)
-        review = ReviewViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, shuffle: shuffle, chance: chance, open: revisits)
+        // L'entrée d'une carte s'ouvre par-dessus le reel, comme une feuille :
+        // un glissement vers le bas, et la même carte est là. Un renvoi
+        // suivi depuis l'entrée la remplace.
+        review = ReviewViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, shuffle: shuffle, chance: chance) { [weak self] word, language in
+            EntryViewModel(
+                query: word, language: language, languages: languages, edition: edition, lexicon: lexicon, user: user, copy: copy, remembers: false,
+                open: { word, language in self?.review.send(.follow(word, language)) }
+            )
+        }
         // Un mot ouvert depuis une histoire s'affiche par-dessus elle : on ne
         // quitte pas l'histoire pour un mot. Un renvoi suivi depuis cette
         // entrée la remplace. Les histoires sont en français : l'édition Hán
@@ -86,12 +94,18 @@ public final class AppModel: Introspectable {
     public var stack: [EntryViewModel] { stacks[state.tab] ?? [] }
 
     public func send(_ action: Action) {
+        let (tab, depth) = (state.tab, stack.count)
         switch action {
         case .selectTab(let tab):
             // Retoucher l'onglet courant ramène à sa racine, comme partout sur iOS.
             if tab == state.tab { stacks[tab] = [] }
             state.tab = tab
         case .back:
+            // Sur le reel, l'entrée ouverte est par-dessus, pas dans la pile.
+            if stack.isEmpty, state.tab == .review, review.entry != nil {
+                review.send(.closeEntry)
+                return
+            }
             guard !stack.isEmpty else { return }
             stacks[state.tab]?.removeLast()
         case .popTo(let depth):
@@ -101,6 +115,9 @@ public final class AppModel: Introspectable {
             guard depth >= 0, surplus > 0 else { return }
             stacks[state.tab]?.removeLast(surplus)
         }
+        // Revenu d'une entrée à la page de recherche : elle se vide et attend
+        // le mot suivant, sans toucher la croix du champ.
+        if state.tab == .search, tab == .search, depth > 0, stack.isEmpty { search.send(.returned) }
         refresh()
     }
 

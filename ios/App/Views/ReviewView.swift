@@ -61,6 +61,7 @@ struct ReviewView: View {
                         likeLabel: state.likeLabel, listenLabel: state.listenLabel,
                         memoLabel: state.memoLabel,
                         knewLabel: state.knewLabel, forgotLabel: state.forgotLabel,
+                        removeLabel: state.removeLabel, removeMessage: state.removeMessage, cancelLabel: state.cancelLabel,
                         swipeHint: index == 0 ? state.swipeHint : nil,
                         meaningFirst: meaningFirst,
                         revealAfter: Self.revealAfter,
@@ -69,6 +70,7 @@ struct ReviewView: View {
                         like: { model.send(.like(card.id)) },
                         showMemo: { model.send(.showMemo(card.id)) },
                         open: { model.send(.open(card.id)) },
+                        remove: { withAnimation(Self.pace) { model.send(.remove(card.id)) } },
                         choose: { model.send(.choose(card.id, $0)) },
                         answer: { recall in
                             withAnimation(Self.pace) { model.send(.answer(card.id, recall)) }
@@ -199,6 +201,19 @@ struct ReviewView: View {
             let state = model.state
             if let id = state.memoCard, let memo = state.cards.first(where: { $0.id == id })?.memo {
                 MemoView(memo: memo, closeLabel: state.closeLabel) { model.send(.hideMemo) }
+            }
+        }
+        // L'entrée d'une carte, par-dessus le reel : un glissement vers le bas
+        // la referme, et la carte est toujours là. Posée sur un fond à part :
+        // deux feuilles sur la même vue se gênent.
+        .background {
+            Color.clear.sheet(isPresented: Binding(
+                get: { model.entry != nil },
+                set: { if !$0 { model.send(.closeEntry) } }
+            )) {
+                if let entry = model.entry {
+                    NavigationStack { EntryView(model: entry) }
+                }
             }
         }
         .onAppear {
@@ -408,6 +423,9 @@ private struct ReelCard: View {
     let memoLabel: String
     let knewLabel: String
     let forgotLabel: String
+    let removeLabel: String
+    let removeMessage: String
+    let cancelLabel: String
     /// Sur la première carte seulement : le geste s'apprend une fois.
     let swipeHint: String?
     /// Le sens se montre d'abord, et le mot à la fin du trait.
@@ -418,6 +436,7 @@ private struct ReelCard: View {
     let like: () -> Void
     let showMemo: () -> Void
     let open: () -> Void
+    let remove: () -> Void
     let choose: (Int) -> Void
     let answer: (Recall) -> Void
 
@@ -425,6 +444,7 @@ private struct ReelCard: View {
     @State private var swipe: CGFloat = 0
     @State private var heart = false
     @State private var floating = false
+    @State private var confirmsRemoval = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var wordSize: CGFloat = 52
 
@@ -549,6 +569,12 @@ private struct ReelCard: View {
                     VStack(spacing: Theme.gap) {
                         Text(card.gloss)
                             .font(.title.weight(.semibold))
+                        // Une forme ne dit que « quá khứ của go » : le sens de « go » suit.
+                        if let root = card.root {
+                            Text(root)
+                                .font(.title3.weight(.medium))
+                                .opacity(0.85)
+                        }
                         if let example = card.example {
                             VStack(spacing: 4) {
                                 // La phrase source contient le mot : elle attend
@@ -688,7 +714,8 @@ private struct ReelCard: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 34) {
+        // Cinq ronds tiennent sur l'écran le plus étroit si l'on serre.
+        HStack(spacing: card.removeTitle == nil ? 34 : 20) {
             let ink = ReviewView.ink(card)
             ReelButton(
                 image: card.isLiked ? "heart.fill" : "heart", label: likeLabel,
@@ -704,6 +731,18 @@ private struct ReelCard: View {
                 Speaker.shared.say(card.word, in: card.language, asked: true)
             }
             ReelButton(image: "book", label: openLabel, tint: ink, ink: ink, action: open)
+            // Un mot sans intérêt sort du reel pour de bon, après confirmation.
+            if let title = card.removeTitle {
+                ReelButton(image: "trash", label: removeLabel, tint: ink, ink: ink) { confirmsRemoval = true }
+                    .accessibilityIdentifier("reel.remove")
+                    .confirmationDialog(title, isPresented: $confirmsRemoval, titleVisibility: .visible) {
+                        Button(removeLabel, role: .destructive, action: remove)
+                            .accessibilityIdentifier("reel.remove.confirm")
+                        Button(cancelLabel, role: .cancel) {}
+                    } message: {
+                        Text(removeMessage)
+                    }
+            }
         }
         .padding(.bottom, Theme.section)
     }

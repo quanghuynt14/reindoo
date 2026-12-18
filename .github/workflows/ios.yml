@@ -277,6 +277,8 @@ jobs:
           shoot entry-missing   -fixture sample -open alller
           shoot entry-elsewhere -fixture sample -open goes
           shoot entry-memo      -fixture returning -open élève -do showMemo
+          shoot entry-root      -fixture returning -open went
+          shoot reel-entry      -fixture returning -tab review -do open
           shoot reel-word       -fixture returning -tab review
           shoot reel-meaning-first -fixture returning -tab review -do flipDirection -revealAfter 60
           shoot review-empty    -fixture sample -tab review

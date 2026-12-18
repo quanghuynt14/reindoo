@@ -78,6 +78,11 @@ final class GestureTests: XCTestCase {
         swipeBack(app)
         assertAlive(app, "l'app a planté au retour, clavier ouvert")
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+        // Revenu, on tape le mot suivant tout de suite : ni croix, ni champ à toucher.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "le clavier est levé")
+        XCTAssertNotEqual(field.value as? String, "allu", "l'ancien mot est parti")
+        field.typeText("ven")
+        XCTAssertTrue(app.buttons["venir"].waitForExistence(timeout: 5))
     }
 
     func testTheBackButtonAlsoReturns() {
@@ -228,6 +233,38 @@ final class GestureTests: XCTestCase {
         oldest.tap()
         assertAlive(app, "l'app a planté en changeant l'ordre")
         XCTAssertTrue(app.staticTexts["học sinh"].waitForExistence(timeout: 8), "le plus ancien d'abord : élève")
+    }
+
+    /// Le livre ouvre l'entrée en feuille ; un glissement vers le bas rend la carte.
+    func testTheReelEntrySwipesDownBackToTheCard() {
+        let app = launch("-fixture", "returning", "-tab", "review", "-revealAfter", "60")
+        let book = app.buttons["Open the entry"]
+        XCTAssertTrue(book.waitForExistence(timeout: 15))
+        book.tap()
+        let like = app.buttons["entry.like"]
+        XCTAssertTrue(like.waitForExistence(timeout: 5), "l'entrée est ouverte")
+        snap("reel-entry")
+
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        top.press(forDuration: 0.05, thenDragTo: bottom)
+        assertAlive(app, "l'app a planté en refermant l'entrée")
+        XCTAssertTrue(like.waitForNonExistence(timeout: 5), "la feuille est partie")
+        XCTAssertTrue(book.waitForExistence(timeout: 5), "le reel est là")
+    }
+
+    /// La corbeille demande avant de retirer, puis passe au mot suivant.
+    func testAJunkWordLeavesTheReel() {
+        let app = launch("-fixture", "returning", "-tab", "review", "-revealAfter", "60")
+        let remove = app.buttons["reel.remove"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 15))
+        remove.tap()
+        let confirm = app.buttons["reel.remove.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "la confirmation est là")
+        snap("reel-remove")
+        confirm.tap()
+        assertAlive(app, "l'app a planté en retirant un mot")
+        XCTAssertTrue(app.staticTexts["élève"].waitForExistence(timeout: 8), "la carte suivante prend la place")
     }
 
     func testTheReindeerHopAcrossAndBack() {

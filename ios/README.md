@@ -172,6 +172,12 @@ secrets ; la fiche `com.reindoo.han` doit exister dans App Store Connect.
   ce qu'on le sache. Le geste passe à la carte suivante. Le numéro du tour survit au lancement.
   Chaque geste compte aussi pour FSRS (`Memory.swift`) et le journal `recall`, qui restent sur
   l'appareil : le serveur ne les connaît pas encore.
+- Le livre d'une carte ouvre l'entrée en feuille, par-dessus le reel : un glissement vers le bas la
+  referme sur la même carte. La corbeille retire un mot sans intérêt, après confirmation : il quitte
+  l'historique et le reel. Le chercher à nouveau le rend.
+- Revenir d'une entrée à la page de recherche vide le champ et y met le curseur.
+- Une forme qui a sa propre entrée (« went ») montre son mot de base et son sens (`Lexicon.roots`),
+  dans l'entrée et sur la carte. Ni en vietnamien ni en chinois : leurs formes sont des graphies.
 - Chaque écriture locale pose son changement dans la file, dans la même transaction.
 - Un comportement nouveau arrive avec son test, cas d'échec compris.
 

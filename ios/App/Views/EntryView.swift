@@ -129,6 +129,27 @@ struct EntryView: View {
             }
         }
 
+        // « went » ne dit que « quá khứ của go » : le mot de base vient avec
+        // son sens, dans une carte qu'on touche pour l'ouvrir.
+        if !state.roots.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(state.rootsTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                VStack(spacing: 0) {
+                    ForEach(state.roots, id: \.word) { root in
+                        WordRow(word: root.word, meanings: root.meanings) { model.send(.open(root.word)) }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                        if root.word != state.roots.last?.word { Divider().padding(.leading, 16) }
+                    }
+                }
+                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+                .accessibilityIdentifier("entry.roots")
+            }
+        }
+
         // Un sens, une carte : l'œil saute de l'une à l'autre sans lire ce
         // qu'il y a entre. Le titre de langue, lui, reste sur le fond.
         ForEach(state.senses, id: \.index) { sense in

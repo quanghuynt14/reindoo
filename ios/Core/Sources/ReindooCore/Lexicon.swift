@@ -87,6 +87,23 @@ public final class Lexicon {
             || ((try? self.entry(target.lowercased(), in: entry.language)) ?? nil) != nil
     }
 
+    /// Les mots de base d'une forme qui a sa propre entrée : « went » ne dit
+    /// que « quá khứ của go », le sens est sous « go ». Le renvoi de la glose
+    /// d'abord, puis la table des formes. Ni en vietnamien ni en chinois :
+    /// leurs formes sont des graphies et des lectures, pas des flexions.
+    public func roots(of entry: Entry, limit: Int = 3) -> [Entry] {
+        guard !entry.language.isOftenTypedBare, !entry.language.isTypedByReading else { return [] }
+        let pointed = Text.pointer(in: entry.translated).map { [$0, $0.lowercased()] } ?? []
+        let lemmas = (try? self.lemmas(forForm: entry.word, in: entry.language)) ?? []
+        var found: [Entry] = []
+        for word in pointed + lemmas where word != entry.word && !found.contains(where: { $0.word == word }) {
+            guard let root = (try? self.entry(word, in: entry.language)) ?? nil else { continue }
+            found.append(root)
+            if found.count == limit { break }
+        }
+        return found
+    }
+
     /// Ce que l'utilisateur complète pendant qu'il tape. Les plus fréquents d'abord.
     public func completions(for prefix: String, in language: Language, limit: Int = 20) throws -> [String] {
         let folded = Text.fold(prefix.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -203,7 +220,7 @@ public final class Lexicon {
         ) { ($0.text(0), $0.text(1)) }.first.map { try decode($0.1, word: $0.0, language: language) }
     }
 
-    private func lemmas(forForm form: String, in language: Language) throws -> [String] {
+    func lemmas(forForm form: String, in language: Language) throws -> [String] {
         var candidates = [form, form.lowercased()]
         if language.isTypedByReading {
             candidates += [Text.toneKey(form), Text.pinyinKey(form)].compactMap { $0 }

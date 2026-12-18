@@ -126,6 +126,10 @@ public struct Copy: Equatable, Sendable {
     }
 
     public var alsoFrom: String { pick("Could also be", "Peut aussi être", "Cũng có thể là") }
+    /// Au-dessus du mot de base d'une forme conjuguée : « went » vient de « go ».
+    public func formOf(_ form: String) -> String {
+        pick("“\(form)” is a form of", "« \(form) » est une forme de", "“\(form)” là dạng của")
+    }
     public var synonyms: String { pick("Synonyms", "Synonymes", "Đồng nghĩa") }
     public var antonyms: String { pick("Antonyms", "Antonymes", "Trái nghĩa") }
     public var derived: String { pick("Derived words", "Dérivés", "Từ phái sinh") }
@@ -236,6 +240,19 @@ public struct Copy: Equatable, Sendable {
         pick("\(count) words in a row", "\(count) mots d'affilée", "\(count) từ liên tiếp")
     }
     public var like: String { pick("Like", "Aimer", "Thích") }
+    /// Retirer un mot du reel pour de bon : il quitte aussi l'historique.
+    public var removeWord: String { pick("Remove", "Retirer", "Bỏ từ") }
+    public func removeTitle(_ word: String) -> String {
+        pick("Stop reviewing “\(word)”?", "Ne plus revoir « \(word) » ?", "Không ôn “\(word)” nữa?")
+    }
+    public var removeMessage: String {
+        pick(
+            "It leaves your history and the reel. Look it up again to bring it back.",
+            "Il quitte l'historique et le reel. Le chercher à nouveau le fait revenir.",
+            "Từ này sẽ ra khỏi lịch sử và Lướt ôn. Tra lại để đưa nó trở lại."
+        )
+    }
+    public var cancel: String { pick("Cancel", "Annuler", "Huỷ") }
     /// Le bouton au cerveau : ce qui aide à retenir le mot.
     public var memo: String { pick("Remember it", "Pour retenir", "Mẹo nhớ") }
     public var memoOrigin: String { pick("Origin", "Origine", "Nguồn gốc") }

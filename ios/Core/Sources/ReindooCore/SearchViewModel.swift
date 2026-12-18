@@ -7,6 +7,9 @@ import Observation
 public final class SearchViewModel: Introspectable {
     public struct State: Codable, Equatable, Sendable {
         public var query = ""
+        /// Le champ a le curseur, le clavier est levé. Revenir d'une entrée
+        /// le rend vide et prêt : on tape le mot suivant tout de suite.
+        public var isFieldActive = false
         /// La seule langue cochée pour chercher ; nil : plusieurs. On ne
         /// choisit pas avant de taper : le mot dit sa langue.
         public var language: Language?
@@ -68,6 +71,10 @@ public final class SearchViewModel: Introspectable {
         case submit
         case open(String, Language?)
         case clear
+        /// Revenu d'une entrée sur la page de recherche : l'ancien mot part.
+        case returned
+        /// Le champ a pris ou perdu le curseur, sous le doigt.
+        case setFieldActive(Bool)
     }
 
     public private(set) var state = State()
@@ -120,6 +127,11 @@ public final class SearchViewModel: Introspectable {
             change(LanguageChoice.meaningsKey, meanings) { $0.only(language, first: true) }
         case .clear:
             state.query = ""
+        case .returned:
+            state.query = ""
+            state.isFieldActive = true
+        case .setFieldActive(let active):
+            state.isFieldActive = active
         case .submit:
             let typed = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !typed.isEmpty else { return }
@@ -130,6 +142,7 @@ public final class SearchViewModel: Introspectable {
                 ?? (try? lexicon.bestLanguage(for: typed, in: searched)) ?? nil
                 ?? state.completions.first?.language
                 ?? fallback
+            state.isFieldActive = false
             open(typed, language)
         case .open(let word, let language):
             guard !word.isEmpty else { return }
@@ -139,6 +152,7 @@ public final class SearchViewModel: Introspectable {
                 ?? state.language
                 ?? (try? lexicon.bestLanguage(for: word, in: searched)) ?? nil
                 ?? fallback
+            state.isFieldActive = false
             open(word, language)
         }
         refresh()
@@ -189,13 +203,7 @@ public final class SearchViewModel: Introspectable {
     private func row(_ key: WordKey) -> Row {
         var row = Row(word: key.word, language: key.language, tag: state.language == nil ? copy.languageTag(key.language) : nil)
         if let entry = (try? lexicon.entry(key.word, in: key.language)) ?? nil {
-            let shown = EntryViewModel.read(entry, edition: edition, copy: copy, user: user)
-            row.meanings = EntryViewModel.topLines(shown, copy: copy)
-                .filter { !$0.text.isEmpty }
-                .map { Meaning(tag: $0.tag, text: $0.text) }
-            if row.meanings.isEmpty, !entry.translated.isEmpty {
-                row.meanings = [Meaning(text: Text.withoutAsides(entry.translated))]
-            }
+            row.meanings = EntryViewModel.meanings(of: entry, edition: edition, copy: copy, user: user)
         }
         return row
     }
@@ -206,7 +214,7 @@ public final class SearchViewModel: Introspectable {
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
     public var nodeActions: [(name: String, input: String)] {
-        [("appear", ""), ("setQuery", "{text}"), ("toggleSearch", "{name: \(names)}"), ("moveSearch", "{from, to}"), ("toggleMeaning", "{name: \(meaningNames)}"), ("moveMeaning", "{from, to}"), ("setLanguage", "{name: all|\(names)}"), ("showLanguages", "{name: both|\(meaningNames)}"), ("submit", ""), ("open", "{word, language?}"), ("clear", "")]
+        [("appear", ""), ("setQuery", "{text}"), ("toggleSearch", "{name: \(names)}"), ("moveSearch", "{from, to}"), ("toggleMeaning", "{name: \(meaningNames)}"), ("moveMeaning", "{from, to}"), ("setLanguage", "{name: all|\(names)}"), ("showLanguages", "{name: both|\(meaningNames)}"), ("submit", ""), ("open", "{word, language?}"), ("clear", ""), ("returned", ""), ("setFieldActive", "{active}")]
     }
 
     private var names: String { languages.map(\.rawValue).joined(separator: "|") }
@@ -246,6 +254,9 @@ public final class SearchViewModel: Introspectable {
             let word = try Input.decode(Input.Word.self, input, action: action, expected: "{word}").word
             send(.open(word, Self.language(in: input)))
         case "clear": send(.clear)
+        case "returned": send(.returned)
+        case "setFieldActive":
+            send(.setFieldActive(try Input.decode(Active.self, input, action: action, expected: "{active}").active))
         default: return false
         }
         return true
@@ -255,6 +266,7 @@ public final class SearchViewModel: Introspectable {
 extension SearchViewModel {
     /// Le geste de `onMove`, en nombres.
     fileprivate struct Move: Decodable { var from: Int; var to: Int }
+    fileprivate struct Active: Decodable { var active: Bool }
 
     /// `{"word": "pain", "language": "english"}` : la langue est facultative.
     fileprivate static func language(in input: Data?) -> Language? {

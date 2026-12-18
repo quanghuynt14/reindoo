@@ -19,9 +19,39 @@ import Testing
 
         // Toucher une complétion ouvre ce mot-là.
         try app.do("back")
-        #expect(try app.state("query") == "all", "la saisie survit à l'aller-retour")
+        try app.do("setQuery", #"{"text":"all"}"#)
         try app.do("open", #"{"word":"allumer"}"#)
         #expect(try app.state("word") == "allumer")
+    }
+
+    @Test func comingBackFromAnEntryLeavesAnEmptyFieldReadyToType() throws {
+        let app = try Harness()
+        try app.do("setQuery", #"{"text":"all"}"#)
+        try app.do("setFieldActive", #"{"active":true}"#)
+        try app.do("open", #"{"word":"aller"}"#)
+        // L'entrée ouverte, le champ n'a plus le curseur : le clavier descend.
+        try app.do("back")
+        #expect(try app.screen == "search")
+        #expect(try app.state("query") == "", "l'ancien mot part, sans toucher la croix")
+        #expect(try app.state("isFieldActive") == true, "le curseur est dans le champ")
+
+        // Deux entrées plus loin, le retour par glissement fait de même.
+        try app.search("aller")
+        try app.do("open", #"{"word":"venir"}"#)
+        try app.do("back")
+        #expect(try app.screen == "entry", "un pas en arrière : encore une entrée")
+        try app.do("back")
+        #expect(try app.state("query") == "")
+        #expect(try app.state("isFieldActive") == true)
+    }
+
+    @Test func switchingTabsKeepsTheQuery() throws {
+        let app = try Harness(.returning)
+        try app.do("setQuery", #"{"text":"all"}"#)
+        try app.do("selectTab", #"{"name":"review"}"#)
+        try app.do("open")
+        try app.do("selectTab", #"{"name":"search"}"#)
+        #expect(try app.state("query") == "all", "seul le retour d'une entrée vide le champ")
     }
 
     @Test func foundEntryShowsEverythingTheLexiconKnows() throws {
@@ -85,7 +115,34 @@ import Testing
         // « went » a sa propre entrée, qui n'est qu'un renvoi : on nomme « go ».
         #expect(try app.state("word") == "went")
         #expect(try app.state("matchedNote", as: String.self) == nil)
-        #expect(try app.state("alsoFrom") == ["go"])
+        // Le mot de base vient avec son sens : pas besoin de l'ouvrir.
+        #expect(try app.words("roots") == ["go"])
+        #expect(try app.state("roots.0.meanings.0.text") == "đi")
+        #expect(try app.state("rootsTitle") == Harness.copy.formOf("went"))
+        #expect(try app.state("alsoFrom") == [String](), "il n'est pas répété en simple renvoi")
+
+        // Toucher la ligne ouvre le mot de base.
+        try app.do("open", #"{"word":"go"}"#)
+        #expect(try app.state("word") == "go")
+        #expect(try app.words("roots") == [String]())
+    }
+
+    @Test func aWordThatIsAlsoAFormShowsBothMeanings() throws {
+        let app = try Harness()
+        // « élève » : un nom à lui, et une forme de « élever ».
+        try app.search("élève")
+        #expect(try app.state("translated") == "học sinh")
+        #expect(try app.words("roots") == ["élever"])
+        #expect(try app.state("roots.0.meanings.0.text") == "nuôi, nâng lên")
+    }
+
+    @Test func vietnameseHasNoBaseWords() throws {
+        let app = try Harness()
+        try app.do("setLanguage", #"{"name":"vietnamese"}"#)
+        // « hoà » mène à « hòa » : une graphie, pas une flexion.
+        try app.search("hoà")
+        #expect(try app.state("word") == "hòa")
+        #expect(try app.words("roots") == [String]())
     }
 
     @Test func aPhoneKeyboardIsForgiven() throws {
@@ -129,7 +186,7 @@ import Testing
 
         try app.do("setLanguage", #"{"name":"english"}"#)
         #expect(try app.state("prompt") == Harness.copy.searchPrompt(.english))
-        try app.do("submit")
+        try app.search("go")
         #expect(try app.state("word") == "go")
         #expect(try app.state("ipa") == "/ɡəʊ/ · /ɡoʊ/")
     }
@@ -529,6 +586,85 @@ import Testing
         #expect(try app.state("cards.3.isRevealed") == true)
     }
 
+    @Test func theEntryOpensOverTheReelAndClosesBackToTheSameCard() throws {
+        let app = try Harness(.returning)
+        try app.do("selectTab", #"{"name":"review"}"#)
+        try app.do("setPosition", #"{"index":1}"#)
+        try app.do("open")
+        #expect(try app.screen == "entry")
+        #expect(try app.state("word") == "élève")
+        #expect(try app.appState("depth") == 0, "par-dessus le reel, pas dans la pile")
+
+        // Un renvoi remplace l'entrée ; un seul geste referme tout.
+        try app.do("open", #"{"word":"venir"}"#)
+        #expect(try app.state("word") == "venir")
+        try app.do("like")
+        try app.do("closeEntry")
+        #expect(try app.screen == "review")
+        #expect(try app.state("position") == 1)
+        let liked = try cards(app).filter { $0["word"] as? String == "venir" }.allSatisfy { $0["isLiked"] as? Bool == true }
+        #expect(liked, "le cœur posé dans l'entrée se voit sur les cartes")
+    }
+
+    @Test func aJunkWordLeavesTheReelForGood() throws {
+        let app = try Harness(.returning)
+        try app.do("selectTab", #"{"name":"review"}"#)
+        #expect(try app.state("cards.1.word") == "élève")
+        #expect(try app.state("cards.1.removeTitle") == Harness.copy.removeTitle("élève"))
+        #expect(try app.state("removeMessage") == Harness.copy.removeMessage)
+
+        try app.do("setPosition", #"{"index":1}"#)
+        try app.do("remove")
+        // La carte suivante prend sa place ; celles déjà vues restent.
+        #expect(try app.state("position") == 1)
+        #expect(try app.state("cards.0.word") == "aller")
+        #expect(try app.state("cards.1.word") == "go")
+        #expect(try app.app.user.history().map(\.key.word) == ["aller", "go", "venir"])
+        let sent = try app.app.user.pendingChanges().filter { $0.key.word == "élève" }.map(\.kind)
+        #expect(sent == [Change.Kind.historyDelete], "l'effacement attend d'être envoyé")
+
+        // Il ne revient dans aucun tour.
+        try scroll(app, to: 20)
+        let later = try cards(app).dropFirst(1).filter { $0["kind"] as? String == "word" }.compactMap { $0["word"] as? String }
+        #expect(!later.contains("élève"))
+
+        // Le chercher à nouveau le rend.
+        try app.do("selectTab", #"{"name":"search"}"#)
+        try app.search("élève")
+        try app.do("selectTab", #"{"name":"review"}"#)
+        #expect(try words(app).contains("élève"))
+    }
+
+    @Test func onlyAWordFromTheHistoryCanBeRemoved() throws {
+        let app = try Harness(.returning)
+        try app.do("selectTab", #"{"name":"review"}"#)
+        try scroll(app, to: 6)
+        let kinds = try cards(app).map { ($0["kind"] as? String ?? "", $0["removeTitle"] as? String) }
+        #expect(kinds.allSatisfy { ($0.0 == "word") == ($0.1 != nil) }, "ni question, ni série, ni découverte")
+    }
+
+    @Test func removingTheLastWordEmptiesTheReel() throws {
+        let app = try Harness(.returning)
+        try app.do("selectTab", #"{"name":"review"}"#)
+        try app.do("setFilter", #"{"name":"english"}"#)
+        #expect(try app.state("cards.0.word") == "go")
+        try app.do("remove")
+        #expect(try app.state("emptyMessage") == Harness.copy.reviewEmptyFiltered)
+        #expect(try cards(app).isEmpty)
+    }
+
+    @Test func aFormCarriesItsBaseWordOnTheCard() throws {
+        let app = try Harness(.returning)
+        try app.do("setLanguage", #"{"name":"english"}"#)
+        try app.search("went")
+        try app.do("selectTab", #"{"name":"review"}"#)
+        try app.do("setFilter", #"{"name":"english"}"#)
+        let went = try #require(try cards(app).first { $0["word"] as? String == "went" })
+        #expect(went["root"] as? String == "go · đi")
+        let go = try #require(try cards(app).first { $0["word"] as? String == "go" })
+        #expect(go["root"] == nil)
+    }
+
     @Test func aNewLookupDealsAFreshDeck() throws {
         let app = try Harness(.returning)
         try app.do("selectTab", #"{"name":"review"}"#)
@@ -769,7 +905,7 @@ import Testing
 @Suite struct Protocol {
     @Test func unknownActionsAreRefusedAndTheAvailableOnesListed() throws {
         let app = try Harness()
-        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "selectTab", "back"])) {
+        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "returned", "setFieldActive", "selectTab", "back"])) {
             try app.do("toggleStar")
         }
         #expect(throws: IntrospectionError.badInput(action: "setQuery", expected: "{text}")) {
