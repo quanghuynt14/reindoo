@@ -9,7 +9,8 @@ import Foundation
 public final class Lexicon {
     private let database: Database
 
-    public static let schemaVersion = 2
+    /// 3 : les verbes de `conjugaison`, et l'index de leurs formes.
+    public static let schemaVersion = 3
 
     public init(path: String) throws {
         database = try Database(path: path, readOnly: true)
@@ -225,14 +226,35 @@ public final class Lexicon {
         if language.isTypedByReading {
             candidates += [Text.toneKey(form), Text.pinyinKey(form)].compactMap { $0 }
         }
+        var lemmas: [String] = []
         for candidate in candidates {
             let found = try database.query(
                 "SELECT lemmas FROM form WHERE language = ? AND form = ?",
                 [.int(language.code), .text(candidate)]
             ) { $0.text(0) }.first
-            if let found { return found.split(separator: "\t").map(String.init) }
+            if let found {
+                lemmas = found.split(separator: "\t").map(String.init)
+                break
+            }
         }
-        return []
+        // Les verbes de `conjugaison` connaissent chaque personne de chaque
+        // temps : « formons » mène à « former » même si le NDJSON l'ignore.
+        guard language == .french else { return lemmas }
+        for verb in try verbs(withForm: form.lowercased()) where !lemmas.contains(verb) { lemmas.append(verb) }
+        return lemmas
+    }
+
+    /// Les verbes qui prennent cette forme, seuls (pas dans un temps composé).
+    private func verbs(withForm form: String) throws -> [String] {
+        try database.query("SELECT infinitive FROM inflection WHERE form = ? ORDER BY infinitive", [.text(form)]) { $0.text(0) }
+    }
+
+    /// Un verbe français de `conjugaison`. « se souvenir » se range à « souvenir ».
+    public func verb(_ infinitive: String) -> Verb? {
+        var name = infinitive
+        for prefix in ["se ", "s’", "s'"] where name.hasPrefix(prefix) { name.removeFirst(prefix.count) }
+        let body = (try? database.query("SELECT body FROM verb WHERE infinitive = ?", [.text(name)]) { $0.text(0) })?.first
+        return body.flatMap { try? JSONDecoder().decode(Verb.self, from: Data($0.utf8)) }
     }
 
     /// Plusieurs vedettes, la plus fréquente d'abord.
@@ -325,6 +347,7 @@ public enum LexiconBuilder {
     public struct Report: Equatable, Sendable {
         public var entries = 0
         public var forms = 0
+        public var verbs = 0
         public var skipped = 0
     }
 
@@ -393,7 +416,9 @@ public enum LexiconBuilder {
     }
 
     @MainActor
-    public static func build(ndjson sources: [String], to path: String) throws -> Report {
+    /// `verbs` : le `data/verbs.json` du dépôt `conjugaison`, pour la
+    /// conjugaison et son inverse. Facultatif : sans lui, pas de tableau.
+    public static func build(ndjson sources: [String], verbs: Data? = nil, to path: String) throws -> Report {
         try? FileManager.default.removeItem(atPath: path)
         let database = try Database(path: path)
         try database.execute(
@@ -417,6 +442,17 @@ public enum LexiconBuilder {
               form     TEXT NOT NULL,
               lemmas   TEXT NOT NULL,
               PRIMARY KEY (language, form)
+            ) WITHOUT ROWID;
+            -- Le français seul : un verbe, son corps tel que verbs.json l'écrit.
+            CREATE TABLE verb (
+              infinitive TEXT PRIMARY KEY,
+              body       TEXT NOT NULL
+            ) WITHOUT ROWID;
+            -- L'inverse : chaque forme qu'un verbe prend seul, vers ce verbe.
+            CREATE TABLE inflection (
+              form       TEXT NOT NULL,
+              infinitive TEXT NOT NULL,
+              PRIMARY KEY (form, infinitive)
             ) WITHOUT ROWID;
             """
         )
@@ -484,6 +520,16 @@ public enum LexiconBuilder {
                 }
             }
             try readings.write(into: database)
+            if let verbs {
+                for verb in try decoder.decode(Verb.File.self, from: verbs).verbs {
+                    let body = String(decoding: try encoder.encode(verb), as: UTF8.self)
+                    try database.run("INSERT OR REPLACE INTO verb (infinitive, body) VALUES (?, ?)", [.text(verb.id), .text(body)])
+                    for form in verb.allForms.sorted() {
+                        try database.run("INSERT OR IGNORE INTO inflection (form, infinitive) VALUES (?, ?)", [.text(form), .text(verb.id)])
+                    }
+                    report.verbs += 1
+                }
+            }
         }
 
         try database.execute("CREATE INDEX entry_folded ON entry (language, folded, rank DESC);")

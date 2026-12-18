@@ -63,18 +63,24 @@ jobs:
           test -n "$sha"
           echo "DICTIONNAIRE_REF=$sha" >> "$GITHUB_ENV"
           echo "dictionnaire @ $BRANCH $sha" >> "$GITHUB_STEP_SUMMARY"
+          # Les verbes de la conjugaison inverse : data/verbs.json de `conjugaison`.
+          verbs=$(git ls-remote https://github.com/quanghuynt14/conjugaison.git refs/heads/main | cut -f1)
+          test -n "$verbs"
+          echo "CONJUGAISON_REF=$verbs" >> "$GITHUB_ENV"
+          echo "conjugaison @ main $verbs" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
       - id: cache
         uses: actions/cache@v4
         with:
           path: lexicon.sqlite
-          key: lexicon-${{ env.DICTIONNAIRE_REF }}-${{ hashFiles('ios/Core/Sources/ReindooCore/Lexicon.swift', 'ios/Core/Sources/ReindooCore/Packed.swift', 'ios/Core/Sources/ReindooCore/Models.swift', 'ios/Core/Sources/ReindooCore/Text.swift') }}
+          key: lexicon-${{ env.DICTIONNAIRE_REF }}-${{ env.CONJUGAISON_REF }}-${{ hashFiles('ios/Core/Sources/ReindooCore/Lexicon.swift', 'ios/Core/Sources/ReindooCore/Packed.swift', 'ios/Core/Sources/ReindooCore/Models.swift', 'ios/Core/Sources/ReindooCore/Text.swift', 'ios/Core/Sources/ReindooCore/Conjugation.swift') }}
       - name: Sources
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           git clone -q https://github.com/quanghuynt14/dictionnaire.git work/dictionnaire
           git -C work/dictionnaire checkout -q "$DICTIONNAIRE_REF"
+          curl -fsSL -o work/verbs.json "https://raw.githubusercontent.com/quanghuynt14/conjugaison/$CONJUGAISON_REF/data/verbs.json"
           # fetch.py prend Lexique et Verbiste dans le dépôt voisin `conjugaison`.
           dir=work/conjugaison/data/sources
           mkdir -p "$dir"
@@ -107,7 +113,7 @@ jobs:
           docker run --rm -v "$PWD:/w" -w /w swift:6.4.2-noble \
             swift run --package-path ios/Core -c release reindoo-cli build-lexicon \
             lexicon.sqlite work/dictionnaire/build/mongo-fr.ndjson work/dictionnaire/build/mongo-en.ndjson \
-            work/dictionnaire/build/mongo-vi.ndjson
+            work/dictionnaire/build/mongo-vi.ndjson --verbs work/verbs.json
           ls -la lexicon.sqlite
       - uses: actions/upload-artifact@v4
         with:
@@ -146,7 +152,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: lexicon-han.sqlite
-          key: lexicon-han-${{ env.DICTIONNAIRE_REF }}-${{ env.HAN_LANGS }}-${{ hashFiles('ios/Core/Sources/ReindooCore/Lexicon.swift', 'ios/Core/Sources/ReindooCore/Packed.swift', 'ios/Core/Sources/ReindooCore/Models.swift', 'ios/Core/Sources/ReindooCore/Text.swift') }}
+          key: lexicon-han-${{ env.DICTIONNAIRE_REF }}-${{ env.HAN_LANGS }}-${{ hashFiles('ios/Core/Sources/ReindooCore/Lexicon.swift', 'ios/Core/Sources/ReindooCore/Packed.swift', 'ios/Core/Sources/ReindooCore/Models.swift', 'ios/Core/Sources/ReindooCore/Text.swift', 'ios/Core/Sources/ReindooCore/Conjugation.swift') }}
       - name: Sources
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -278,6 +284,11 @@ jobs:
           shoot reel-entry      -fixture returning -tab review -do open
           shoot real-english    -open went
           shoot real-review     -tab review -do reveal
+          shoot entry-formons   -fixture returning -open formons
+          shoot entry-forme     -fixture returning -open forme
+          shoot entry-all-tenses -fixture returning -open formons -do toggleConjugation
+          shoot real-formons    -open formons
+          shoot real-suis       -open suis
           exit 0
           shoot search-empty    -fixture sample
           shoot search-recents  -fixture returning

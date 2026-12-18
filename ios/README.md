@@ -71,6 +71,29 @@ swift run --package-path ios/Core -c release reindoo-cli build-lexicon \
 C'est le même NDJSON que `seedLexicon.ts` charge dans Mongo : le site et l'app
 ne peuvent pas diverger.
 
+`--verbs` ajoute les verbes du dépôt `conjugaison` (`data/verbs.json`) : 2 004
+verbes, leurs huit temps simples et leurs participes. Le constructeur les range
+dans la table `verb`, et chaque forme qu'ils prennent dans `inflection`.
+
+```sh
+swift run --package-path ios/Core -c release reindoo-cli build-lexicon \
+  ios/App/Resources/lexicon.sqlite ../dictionnaire/build/mongo-fr.ndjson … --verbs ../conjugaison/data/verbs.json
+```
+
+## La conjugaison inverse
+
+Une forme tapée mène à son verbe, même si le NDJSON l'ignore : « formons »
+ouvre « former ». L'entrée dit ce que la forme est (« nous formons »,
+Indicatif présent ; « formons », Impératif présent), puis montre le tableau du
+verbe, la forme surlignée. Replié, il ne garde que le présent et les temps où
+la forme paraît. Un mot qui est aussi une forme (« forme », le nom) le dit sous
+son mot de base.
+
+`Conjugation.swift` porte `scripts/build_xml.py` de `conjugaison` : sujets,
+élision (« que j’aie »), h aspiré, pronominaux (« souviens-toi »), temps
+composés accordés avec être. Comparé au script sur les 2 004 verbes : mêmes
+lectures, mêmes cases. Le français seulement.
+
 Pháp–Việt et Anh–Việt pèsent 59 Mo pour 165 430 entrées et 446 469 formes ;
 Việt–Pháp ajoute 16,7 Mo pour 32 717 entrées et 28 165 formes. Chaque entrée y
 est rangée au plus court (`Packed.swift`) : ni le mot, ni la langue, ni

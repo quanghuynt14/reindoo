@@ -83,4 +83,12 @@ public enum Edition: String, Codable, Sendable, CaseIterable {
         case .han: Fixture.hanSampleNDJSON
         }
     }
+
+    /// Les verbes de l'échantillon. Hán n'a pas de français à conjuguer.
+    public var sampleVerbs: Data? {
+        switch self {
+        case .reindoo: Data(Fixture.sampleVerbsJSON.utf8)
+        case .han: nil
+        }
+    }
 }

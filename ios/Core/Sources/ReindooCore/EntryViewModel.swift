@@ -34,6 +34,11 @@ public final class EntryViewModel: Introspectable, Identifiable {
         /// sans avoir à l'ouvrir. Une ligne se touche pour l'ouvrir.
         public var rootsTitle = ""
         public var roots: [Root] = []
+        /// « formons » ouvre « former » : la personne et le temps de ce qu'on a tapé.
+        public var readings: [Reading] = []
+        /// Le tableau du verbe, la forme cherchée surlignée. Seulement pour un
+        /// verbe français que `conjugaison` connaît.
+        public var conjugation: ConjugationState?
         public var senses: [SenseState] = []
         public var derivedTitle = ""
         public var derived: [String] = []
@@ -60,6 +65,49 @@ public final class EntryViewModel: Introspectable, Identifiable {
         public var word: String
         /// Ses sens dans les langues cochées, comme une ligne de recherche.
         public var meanings: [SearchViewModel.Meaning]
+        /// Ce que la forme est dans ce verbe : « je forme », Indicatif présent.
+        public var readings: [Reading] = []
+    }
+
+    /// Une lecture d'une forme : la forme conjuguée, sujet compris, et son temps.
+    public struct Reading: Codable, Equatable, Hashable, Sendable {
+        public var text: String
+        public var tense: String
+    }
+
+    /// Le tableau d'un verbe, prêt à lire. Replié, il ne montre que les
+    /// formes non conjuguées, le présent, et les temps où la forme cherchée
+    /// paraît.
+    public struct ConjugationState: Codable, Equatable, Sendable {
+        public var title: String
+        /// « se souvenir », avec son pronom.
+        public var verb: String
+        public var detail: String
+        public var note: String?
+        public var nonfinite: [Line]
+        public var moods: [Mood]
+        public var isExpanded: Bool
+        public var toggleLabel: String
+
+        public struct Line: Codable, Equatable, Sendable {
+            public var label: String
+            public var text: String
+            public var isHighlighted: Bool
+        }
+        public struct Mood: Codable, Equatable, Sendable {
+            public var title: String
+            public var tenses: [Tense]
+        }
+        public struct Tense: Codable, Equatable, Sendable {
+            public var title: String
+            public var rows: [Row]
+        }
+        public struct Row: Codable, Equatable, Sendable {
+            public var text: String
+            /// La case n'existe pas : falloir n'a pas de « je ».
+            public var isMissing: Bool
+            public var isHighlighted: Bool
+        }
     }
 
     public struct Elsewhere: Codable, Equatable, Sendable {
@@ -106,9 +154,13 @@ public final class EntryViewModel: Introspectable, Identifiable {
         /// Ouvrir la note pour retenir le mot, s'il en a une.
         case showMemo
         case hideMemo
+        /// Tous les temps du tableau, ou les seuls utiles.
+        case toggleConjugation
     }
 
     public private(set) var state = State()
+    /// Ce qu'il faut pour redessiner le tableau, replié ou non.
+    private var verb: (verb: Verb, aux: Verb?, highlight: String?)?
 
     private let open: (String, Language) -> Void
     private let user: UserStore
@@ -150,7 +202,21 @@ public final class EntryViewModel: Introspectable, Identifiable {
             state.matchedNote = matchedForm.map { copy.matchedForm($0, entry.word) }
             let roots = lexicon.roots(of: entry)
             state.rootsTitle = copy.formOf(entry.word)
-            state.roots = roots.map { Root(word: $0.word, meanings: Self.meanings(of: $0, edition: edition, copy: copy, user: user)) }
+            let form = entry.word.lowercased()
+            state.roots = roots.map { root in
+                Root(
+                    word: root.word, meanings: Self.meanings(of: root, edition: edition, copy: copy, user: user),
+                    readings: lexicon.verb(root.word).map { Self.readings(of: form, in: $0, copy: copy) } ?? []
+                )
+            }
+            if entry.language == .french, let verb = lexicon.verb(entry.word) {
+                // Tapé « formons », ouvert « former » : la forme se surligne.
+                let typed = matchedForm?.lowercased()
+                let readings = typed.map { Self.readings(of: $0, in: verb, copy: copy) } ?? []
+                state.readings = readings
+                self.verb = (verb, lexicon.verb(verb.auxiliary), readings.isEmpty ? nil : typed)
+                drawConjugation(expanded: false)
+            }
             // Un mot de base se lit avec son sens : il ne se répète pas en simple renvoi.
             state.alsoFrom = alsoFrom.filter { word in !roots.contains { $0.word == word } }
             layout()
@@ -203,6 +269,47 @@ public final class EntryViewModel: Introspectable, Identifiable {
         let read = available.filter(choice.checked.contains)
         let hidden = read.isEmpty ? [] : Set(available).subtracting(read)
         return glosses(of: entry, edition: edition, copy: copy, order: order, hidden: hidden)
+    }
+
+    static func readings(of form: String, in verb: Verb, copy: Copy) -> [Reading] {
+        Conjugation.analyses(of: form, in: verb)
+            .filter { $0.slot != "inf" }
+            .map { Reading(text: $0.conjugated, tense: copy.tenseLabel($0.slot)) }
+    }
+
+    private func drawConjugation(expanded: Bool) {
+        guard let (verb, aux, highlight) = self.verb else { return }
+        let table = Conjugation.table(of: verb, aux: aux, highlighting: highlight)
+        func rows(_ tense: Conjugation.Table.TenseRows) -> [ConjugationState.Row] {
+            tense.rows.map { row in
+                ConjugationState.Row(
+                    text: row.forms.isEmpty ? copy.noSuchForm : row.forms.joined(separator: " ou "),
+                    isMissing: row.forms.isEmpty, isHighlighted: row.isHighlighted
+                )
+            }
+        }
+        // Replié : le présent, et les temps où la forme cherchée paraît.
+        let moods = table.moods.compactMap { mood, tenses -> ConjugationState.Mood? in
+            let kept = tenses.filter { expanded || $0.slot == "ind.pres" || $0.isHighlighted }
+            guard !kept.isEmpty else { return nil }
+            return ConjugationState.Mood(
+                title: copy.moodName(mood),
+                tenses: kept.map { ConjugationState.Tense(title: copy.tenseName($0.slot), rows: rows($0)) }
+            )
+        }
+        let nonfinite = table.nonfinite.map { tense in
+            ConjugationState.Line(
+                label: copy.tenseName(tense.slot),
+                text: rows(tense).filter { !$0.isMissing }.map(\.text).joined(separator: ", ").ifEmpty(copy.noSuchForm),
+                isHighlighted: tense.isHighlighted
+            )
+        }
+        state.conjugation = ConjugationState(
+            title: copy.conjugation, verb: Conjugation.lemma(verb),
+            detail: copy.verbDetail(group: verb.group, auxiliary: verb.auxiliary), note: verb.note,
+            nonfinite: nonfinite, moods: moods, isExpanded: expanded,
+            toggleLabel: expanded ? copy.showFewerTenses : copy.showAllTenses
+        )
     }
 
     /// Les lignes de sens d'un mot, dans les langues cochées : celles d'une
@@ -378,6 +485,9 @@ public final class EntryViewModel: Introspectable, Identifiable {
         case .showMemo:
             guard state.memo != nil else { return }
             state.isMemoShown = true
+        case .toggleConjugation:
+            guard let shown = state.conjugation else { return }
+            drawConjugation(expanded: !shown.isExpanded)
         case .hideMemo:
             state.isMemoShown = false
         }
@@ -388,7 +498,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
     public var nodeName: String { "entry" }
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
-    public var nodeActions: [(name: String, input: String)] { [("open", "{word}"), ("openElsewhere", "{name: \(names)}"), ("like", ""), ("showMemo", ""), ("hideMemo", "")] }
+    public var nodeActions: [(name: String, input: String)] { [("open", "{word}"), ("openElsewhere", "{name: \(names)}"), ("like", ""), ("showMemo", ""), ("hideMemo", ""), ("toggleConjugation", "")] }
 
     private var names: String { languages.map(\.rawValue).joined(separator: "|") }
 
@@ -404,6 +514,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
         case "like": send(.like)
         case "showMemo": send(.showMemo)
         case "hideMemo": send(.hideMemo)
+        case "toggleConjugation": send(.toggleConjugation)
         default: return false
         }
         return true
@@ -413,4 +524,8 @@ public final class EntryViewModel: Introspectable, Identifiable {
 extension EntryViewModel: Hashable {
     public nonisolated static func == (lhs: EntryViewModel, rhs: EntryViewModel) -> Bool { lhs === rhs }
     public nonisolated func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+}
+
+private extension String {
+    func ifEmpty(_ other: String) -> String { isEmpty ? other : self }
 }

@@ -8,6 +8,10 @@ The dictionary entries come from the [Vietnamese Wiktionary](https://vi.wiktiona
 
 No dictionary data is stored in this repository beyond a few sample entries used by tests. The iOS build downloads the compiled data and bundles it in the app, and the app links each entry back to its Wiktionary page.
 
+### French conjugation
+
+The conjugation tables and the reverse lookup (from a conjugated form to its verb and tense) come from `data/verbs.json` in [conjugaison](https://github.com/quanghuynt14/conjugaison). It derives from [Verbiste](https://github.com/bretttolbert/verbecc) by Pierre Sarrazin, under the [GNU General Public License](https://www.gnu.org/licenses/gpl-2.0.html), for the forms, and from [Lexique 3.83](http://www.lexique.org) by Boris New and Christophe Pallier, under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/), for the choice of the 2,004 most frequent verbs. The iOS build downloads the file and bundles it in the app; this repository keeps nine of its verbs as test samples.
+
 ### Reindoo entries (Việt–Pháp)
 
 For the 1,000 most frequent Vietnamese words, the app shows an entry written for Reindoo above the Wiktionary senses. Claude Opus drafted these entries from the French and English Wiktionaries and from real sentence pairs. Of their 4,922 examples, 2,450 are real sentences, quoted whole or shortened, from the French–Vietnamese parallel corpora of [OPUS](https://opus.nlpl.eu):

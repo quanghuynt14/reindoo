@@ -130,6 +130,62 @@ public struct Copy: Equatable, Sendable {
     public func formOf(_ form: String) -> String {
         pick("“\(form)” is a form of", "« \(form) » est une forme de", "“\(form)” là dạng của")
     }
+    // MARK: Conjugaison
+
+    public var conjugation: String { pick("Conjugation", "Conjugaison", "Chia động từ") }
+    public var showAllTenses: String { pick("Show all tenses", "Voir tous les temps", "Xem tất cả các thì") }
+    public var showFewerTenses: String { pick("Show fewer", "Réduire", "Thu gọn") }
+    /// Une case que la langue n'a pas : falloir n'a pas de « je ».
+    public var noSuchForm: String { pick("doesn’t exist", "n’existe pas", "không có") }
+
+    /// « 1ᵉʳ groupe · auxiliaire avoir ». Le groupe vient du fichier, en français.
+    public func verbDetail(group: String, auxiliary: String) -> String {
+        let number = group.first(where: \.isNumber).map(String.init) ?? ""
+        let english = ["1": "1st", "2": "2nd", "3": "3rd"][number] ?? number
+        return pick("\(english) group · auxiliary \(auxiliary)", "\(group) · auxiliaire \(auxiliary)", "Nhóm \(number) · trợ động từ \(auxiliary)")
+    }
+
+    public func moodName(_ mood: String) -> String {
+        switch mood {
+        case "ind": pick("Indicative", "Indicatif", "Trình bày (indicatif)")
+        case "cond": pick("Conditional", "Conditionnel", "Điều kiện (conditionnel)")
+        case "subj": pick("Subjunctive", "Subjonctif", "Giả định (subjonctif)")
+        default: pick("Imperative", "Impératif", "Mệnh lệnh (impératif)")
+        }
+    }
+
+    /// Le nom d'un temps dans son mode : « Présent », « Passé composé ».
+    public func tenseName(_ slot: String) -> String {
+        switch slot {
+        case "ind.pres", "cond.pres", "subj.pres", "imper.pres": pick("Present", "Présent", "Hiện tại")
+        case "ind.pc": pick("Perfect", "Passé composé", "Quá khứ kép")
+        case "ind.imp", "subj.imp": pick("Imperfect", "Imparfait", "Quá khứ chưa hoàn thành")
+        case "ind.pqp", "subj.pqp": pick("Pluperfect", "Plus-que-parfait", "Quá khứ xa")
+        case "ind.ps": pick("Simple past", "Passé simple", "Quá khứ đơn")
+        case "ind.pa": pick("Past anterior", "Passé antérieur", "Quá khứ trước")
+        case "ind.fut": pick("Future", "Futur simple", "Tương lai đơn")
+        case "ind.fa": pick("Future perfect", "Futur antérieur", "Tương lai trước")
+        case "cond.passe", "subj.passe", "imper.passe": pick("Past", "Passé", "Quá khứ")
+        case "inf": pick("Infinitive", "Infinitif", "Nguyên mẫu")
+        case "part.pres": pick("Present participle", "Participe présent", "Phân từ hiện tại")
+        default: pick("Past participle", "Participe passé", "Phân từ quá khứ")
+        }
+    }
+
+    /// Le temps d'une forme, mode compris : « Indicatif présent ».
+    public func tenseLabel(_ slot: String) -> String {
+        let mood = String(slot.prefix { $0 != "." })
+        guard ["ind", "cond", "subj", "imper"].contains(mood) else { return tenseName(slot) }
+        let tense = tenseName(slot)
+        switch ui {
+        case .english: return "\(tense) \(moodName(mood).lowercased())"
+        case .french: return "\(moodName(mood)) \(tense.lowercased())"
+        case .vietnamese:
+            let french = ["ind": "indicatif", "cond": "conditionnel", "subj": "subjonctif", "imper": "impératif"][mood] ?? mood
+            return "\(tense) (\(french))"
+        }
+    }
+
     public var synonyms: String { pick("Synonyms", "Synonymes", "Đồng nghĩa") }
     public var antonyms: String { pick("Antonyms", "Antonymes", "Trái nghĩa") }
     public var derived: String { pick("Derived words", "Dérivés", "Từ phái sinh") }

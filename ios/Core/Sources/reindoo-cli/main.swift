@@ -6,7 +6,7 @@ import ReindooCore
 //
 //   reindoo-cli [--fixture sample|returning] [--ui en|fr|vi] [--edition reindoo|han]   lit des commandes sur stdin
 //   reindoo-cli [--fixture …] <commande> [; <commande>] les exécute puis sort
-//   reindoo-cli build-lexicon <sortie.sqlite> <entrée.ndjson>…
+//   reindoo-cli build-lexicon <sortie.sqlite> <entrée.ndjson>… [--verbs verbs.json]
 //
 // Commandes :  ls   |   do <action> [json]
 
@@ -49,14 +49,25 @@ func run(_ command: String, in session: Session) -> Bool {
 var arguments = Array(CommandLine.arguments.dropFirst())
 
 if arguments.first == "build-lexicon" {
-    guard arguments.count >= 3 else { fail("usage : reindoo-cli build-lexicon <sortie.sqlite> <entrée.ndjson>…") }
-    let sources = arguments.dropFirst(2).map { path -> String in
+    let usage = "usage : reindoo-cli build-lexicon <sortie.sqlite> <entrée.ndjson>… [--verbs verbs.json]"
+    guard arguments.count >= 3 else { fail(usage) }
+    var paths = Array(arguments.dropFirst(2))
+    // `--verbs` : le `data/verbs.json` de `conjugaison`.
+    var verbs: Data?
+    if let flag = paths.firstIndex(of: "--verbs") {
+        guard flag + 1 < paths.count else { fail(usage) }
+        let path = paths[flag + 1]
+        guard let data = FileManager.default.contents(atPath: path) else { fail("illisible : \(path)") }
+        verbs = data
+        paths.removeSubrange(flag...(flag + 1))
+    }
+    let sources = paths.map { path -> String in
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { fail("illisible : \(path)") }
         return text
     }
     do {
-        let report = try LexiconBuilder.build(ndjson: sources, to: arguments[1])
-        print(jsonLine(["entries": report.entries, "forms": report.forms, "skipped": report.skipped, "path": arguments[1]]))
+        let report = try LexiconBuilder.build(ndjson: sources, verbs: verbs, to: arguments[1])
+        print(jsonLine(["entries": report.entries, "forms": report.forms, "verbs": report.verbs, "skipped": report.skipped, "path": arguments[1]]))
         exit(0)
     } catch {
         fail("\(error)")

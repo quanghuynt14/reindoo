@@ -98,7 +98,7 @@ struct Launch {
             return AppModel(lexicon: try Lexicon(path: path), user: user, copy: copy, edition: edition)
         }
         let sample = support.appendingPathComponent("sample-lexicon.sqlite").path
-        _ = try LexiconBuilder.build(ndjson: [edition.sampleNDJSON], to: sample)
+        _ = try LexiconBuilder.build(ndjson: [edition.sampleNDJSON], verbs: edition.sampleVerbs, to: sample)
         return AppModel(lexicon: try Lexicon(path: sample), user: user, copy: copy, edition: edition)
     }
 }

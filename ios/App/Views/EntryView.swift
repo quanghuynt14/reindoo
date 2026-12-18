@@ -123,6 +123,13 @@ struct EntryView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+                // « formons » : nous formons, Indicatif présent ; formons, Impératif.
+                if !state.readings.isEmpty {
+                    ReadingList(readings: state.readings)
+                        .padding(14)
+                        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+                        .accessibilityIdentifier("entry.readings")
+                }
                 if !state.alsoFrom.isEmpty {
                     WordChips(title: state.alsoFromTitle, words: state.alsoFrom) { model.send(.open($0)) }
                 }
@@ -139,9 +146,12 @@ struct EntryView: View {
                     .textCase(.uppercase)
                 VStack(spacing: 0) {
                     ForEach(state.roots, id: \.word) { root in
-                        WordRow(word: root.word, meanings: root.meanings) { model.send(.open(root.word)) }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
+                        VStack(alignment: .leading, spacing: 8) {
+                            WordRow(word: root.word, meanings: root.meanings) { model.send(.open(root.word)) }
+                            if !root.readings.isEmpty { ReadingList(readings: root.readings) }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
                         if root.word != state.roots.last?.word { Divider().padding(.leading, 16) }
                     }
                 }
@@ -162,6 +172,10 @@ struct EntryView: View {
                 }
                 SenseCard(sense: sense, numbered: state.senses.count > 1) { model.send(.open($0)) }
             }
+        }
+
+        if let conjugation = state.conjugation {
+            ConjugationCard(conjugation: conjugation) { model.send(.toggleConjugation) }
         }
 
         if !state.derived.isEmpty {
@@ -304,6 +318,109 @@ private struct SenseCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+    }
+}
+
+/// Ce qu'une forme est dans un verbe : la forme conjuguée à gauche, son
+/// temps à droite, comme le tableau inversé de Dictionary.app.
+private struct ReadingList: View {
+    let readings: [EntryViewModel.Reading]
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
+            ForEach(readings, id: \.self) { reading in
+                GridRow {
+                    Text(reading.text)
+                        .font(.system(.body, design: .serif).weight(.semibold))
+                    Text(reading.tense)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .textSelection(.enabled)
+    }
+}
+
+/// Le tableau d'un verbe. Replié, il montre le présent et les temps où la
+/// forme cherchée paraît, surlignée ; un bouton déplie le reste.
+private struct ConjugationCard: View {
+    let conjugation: EntryViewModel.ConjugationState
+    let toggle: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(conjugation.title)
+                .font(.title3.weight(.bold))
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(conjugation.verb)
+                        .font(.system(.title2, design: .serif).weight(.semibold).italic())
+                    Text(conjugation.detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                if let note = conjugation.note {
+                    Text(note)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
+                    ForEach(conjugation.nonfinite, id: \.label) { line in
+                        GridRow {
+                            Text(line.label)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Text(line.text)
+                                .font(.system(.body, design: .serif))
+                                .padding(.horizontal, 6)
+                                .background(Theme.accent.opacity(line.isHighlighted ? 0.18 : 0), in: .rect(cornerRadius: 6))
+                        }
+                    }
+                }
+                ForEach(conjugation.moods, id: \.title) { mood in
+                    Divider()
+                    Text(mood.title)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.tint)
+                        .textCase(.uppercase)
+                    // Deux colonnes : un temps se lit d'un coup d'œil, et le tableau tient moitié moins haut.
+                    LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 14) {
+                        ForEach(mood.tenses, id: \.title) { tense in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(tense.title)
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                ForEach(Array(tense.rows.enumerated()), id: \.offset) { _, row in
+                                    Text(row.text)
+                                        .font(.system(.callout, design: .serif))
+                                        .foregroundStyle(row.isMissing ? .tertiary : .primary)
+                                        .padding(.horizontal, 4)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(Theme.accent.opacity(row.isHighlighted ? 0.18 : 0), in: .rect(cornerRadius: 6))
+                                }
+                            }
+                        }
+                    }
+                }
+                Button(action: toggle) {
+                    Label(conjugation.toggleLabel, systemImage: conjugation.isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .accessibilityIdentifier("entry.conjugation.toggle")
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+            .textSelection(.enabled)
+        }
+        .padding(.top, Theme.gap)
+        .accessibilityIdentifier("entry.conjugation")
     }
 }
 
