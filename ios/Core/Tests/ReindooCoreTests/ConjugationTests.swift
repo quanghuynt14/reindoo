@@ -81,6 +81,20 @@ import Testing
         #expect(try app.state("conjugation", as: [String: Any].self) == nil, "un nom n'a pas de tableau")
     }
 
+    @Test func aFormOfTwoVerbsReadsInBoth() throws {
+        let app = try Harness()
+        // « allions » : aller, le plus fréquent, ouvert ; allier à côté, avec ses lectures.
+        try app.search("allions")
+        #expect(try app.state("word") == "aller")
+        let mine: [[String: Any]] = try #require(try app.state("readings"))
+        #expect(mine.compactMap { $0["text"] as? String } == ["nous allions", "que nous allions"])
+        #expect(try app.state("alsoFormsTitle") == Harness.copy.alsoFormOf("allions"))
+        #expect(try app.words("alsoForms") == ["allier"])
+        let readings: [[String: Any]] = try #require(try app.state("alsoForms.0.readings"))
+        #expect(readings.compactMap { $0["text"] as? String } == ["nous allions", "allions"])
+        #expect(try app.state("alsoFrom") == [String](), "pas répété en simple renvoi")
+    }
+
     @Test func theInfinitiveHasItsTableButNoReading() throws {
         let app = try Harness()
         try app.search("aller")

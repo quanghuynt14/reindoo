@@ -126,6 +126,10 @@ public struct Copy: Equatable, Sendable {
     }
 
     public var alsoFrom: String { pick("Could also be", "Peut aussi être", "Cũng có thể là") }
+    /// « suis » ouvre « être » ; il vient aussi de « suivre ».
+    public func alsoFormOf(_ form: String) -> String {
+        pick("“\(form)” is also a form of", "« \(form) » est aussi une forme de", "“\(form)” cũng là dạng của")
+    }
     /// Au-dessus du mot de base d'une forme conjuguée : « went » vient de « go ».
     public func formOf(_ form: String) -> String {
         pick("“\(form)” is a form of", "« \(form) » est une forme de", "“\(form)” là dạng của")

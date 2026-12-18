@@ -36,6 +36,10 @@ public final class EntryViewModel: Introspectable, Identifiable {
         public var roots: [Root] = []
         /// « formons » ouvre « former » : la personne et le temps de ce qu'on a tapé.
         public var readings: [Reading] = []
+        /// « suis » ouvre « être », et vient aussi de « suivre » : les autres
+        /// verbes de la forme, chacun avec son sens et ses lectures.
+        public var alsoFormsTitle = ""
+        public var alsoForms: [Root] = []
         /// Le tableau du verbe, la forme cherchée surlignée. Seulement pour un
         /// verbe français que `conjugaison` connaît.
         public var conjugation: ConjugationState?
@@ -217,8 +221,19 @@ public final class EntryViewModel: Introspectable, Identifiable {
                 self.verb = (verb, lexicon.verb(verb.auxiliary), readings.isEmpty ? nil : typed)
                 drawConjugation(expanded: false)
             }
+            // Les autres verbes de la forme tapée se lisent comme un mot de base.
+            if entry.language == .french, let typed = matchedForm?.lowercased() {
+                state.alsoFormsTitle = copy.alsoFormOf(typed)
+                state.alsoForms = alsoFrom.compactMap { word in
+                    guard let verb = lexicon.verb(word), let other = (try? lexicon.entry(word, in: entry.language)) ?? nil else { return nil }
+                    let readings = Self.readings(of: typed, in: verb, copy: copy)
+                    guard !readings.isEmpty else { return nil }
+                    return Root(word: word, meanings: Self.meanings(of: other, edition: edition, copy: copy, user: user), readings: readings)
+                }
+            }
             // Un mot de base se lit avec son sens : il ne se répète pas en simple renvoi.
-            state.alsoFrom = alsoFrom.filter { word in !roots.contains { $0.word == word } }
+            let shown = Set(roots.map(\.word) + state.alsoForms.map(\.word))
+            state.alsoFrom = alsoFrom.filter { !shown.contains($0) }
             layout()
             state.derived = entry.derived
             state.wiki = entry.wiki

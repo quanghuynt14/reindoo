@@ -139,25 +139,13 @@ struct EntryView: View {
         // « went » ne dit que « quá khứ của go » : le mot de base vient avec
         // son sens, dans une carte qu'on touche pour l'ouvrir.
         if !state.roots.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(state.rootsTitle)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-                VStack(spacing: 0) {
-                    ForEach(state.roots, id: \.word) { root in
-                        VStack(alignment: .leading, spacing: 8) {
-                            WordRow(word: root.word, meanings: root.meanings) { model.send(.open(root.word)) }
-                            if !root.readings.isEmpty { ReadingList(readings: root.readings) }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        if root.word != state.roots.last?.word { Divider().padding(.leading, 16) }
-                    }
-                }
-                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+            RootsCard(title: state.rootsTitle, roots: state.roots) { model.send(.open($0)) }
                 .accessibilityIdentifier("entry.roots")
-            }
+        }
+        // « suis » ouvert sur « être » : suivre aussi, avec ses lectures.
+        if !state.alsoForms.isEmpty {
+            RootsCard(title: state.alsoFormsTitle, roots: state.alsoForms) { model.send(.open($0)) }
+                .accessibilityIdentifier("entry.alsoForms")
         }
 
         // Un sens, une carte : l'œil saute de l'une à l'autre sans lire ce
@@ -318,6 +306,34 @@ private struct SenseCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+    }
+}
+
+/// Des mots de base : chacun son sens, et ce que la forme y est.
+private struct RootsCard: View {
+    let title: String
+    let roots: [EntryViewModel.Root]
+    let open: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+            VStack(spacing: 0) {
+                ForEach(roots, id: \.word) { root in
+                    VStack(alignment: .leading, spacing: 8) {
+                        WordRow(word: root.word, meanings: root.meanings) { open(root.word) }
+                        if !root.readings.isEmpty { ReadingList(readings: root.readings) }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    if root.word != roots.last?.word { Divider().padding(.leading, 16) }
+                }
+            }
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+        }
     }
 }
 

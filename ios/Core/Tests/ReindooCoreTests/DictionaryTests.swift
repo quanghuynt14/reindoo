@@ -97,7 +97,9 @@ import Testing
 
         #expect(try app.state("word") == "aller")
         #expect(try app.state("matchedNote") == Harness.copy.matchedForm("allions", "aller"))
-        #expect(try app.state("alsoFrom") == ["allier"])
+        // L'autre verbe vient avec son sens et ses lectures, pas en simple renvoi.
+        #expect(try app.words("alsoForms") == ["allier"])
+        #expect(try app.state("alsoFrom") == [String]())
 
         // Suivre l'autre vedette empile une entrée ; revenir la dépile.
         try app.do("open", #"{"word":"allier"}"#)
