@@ -248,7 +248,7 @@ jobs:
       # Provisoire : les captures et les gestes prennent vingt-cinq minutes.
       # On construit seulement. Retirer `if: false` pour les retrouver.
       - name: Capturer les écrans
-        if: false
+        if: true
         working-directory: ios
         run: |
           set -euo pipefail
@@ -270,6 +270,15 @@ jobs:
               xcrun simctl io "$device" screenshot "shots/$name-$look.png"
             done
           }
+          # Provisoire : seulement les écrans de ce changement.
+          shoot search-recents  -fixture returning
+          shoot entry-root      -fixture returning -open went
+          shoot entry-found     -fixture returning -open élève
+          shoot reel-word       -fixture returning -tab review -revealAfter 60
+          shoot reel-entry      -fixture returning -tab review -do open
+          shoot real-english    -open went
+          shoot real-review     -tab review -do reveal
+          exit 0
           shoot search-empty    -fixture sample
           shoot search-recents  -fixture returning
           shoot search-typing   -fixture sample -query all
@@ -310,13 +319,17 @@ jobs:
           shoot real-review    -tab review -do reveal
           ls -la build/Build/Products/Debug-iphonesimulator/Reindoo.app/lexicon.sqlite
       - name: Essayer les gestes
-        if: false
+        if: true
         working-directory: ios
         run: |
           device=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in d for x in d[k] if x['state']=='Booted'))")
           status=0
           xcodebuild test -project Reindoo.xcodeproj -scheme Reindoo \
             -destination "platform=iOS Simulator,id=$device" \
+            -only-testing:ReindooUITests/GestureTests/testSwipingBackAfterTypingAndTappingAResult \
+            -only-testing:ReindooUITests/GestureTests/testTheReelEntrySwipesDownBackToTheCard \
+            -only-testing:ReindooUITests/GestureTests/testAJunkWordLeavesTheReel \
+            -only-testing:ReindooUITests/GestureTests/testSwipingBackTwiceThroughAStack \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO > uitest.log 2>&1 || status=$?
           grep -E "Test Case|error:|failed|passed|Executed|\*\* TEST" uitest.log | tail -60
           # Les tests de geste photographient ce qu'on n'atteint qu'en
@@ -341,7 +354,7 @@ jobs:
           PY
           exit $status
       - uses: actions/upload-artifact@v4
-        if: false
+        if: always()
         with:
           name: screenshots
           path: ios/shots
