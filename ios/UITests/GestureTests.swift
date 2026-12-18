@@ -30,6 +30,13 @@ final class GestureTests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/gesture-\(name).png"))
     }
 
+    /// Le seul élément qu'on peut toucher : le reel pose aussi les cartes voisines.
+    private func onScreen(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        let query = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", name, name))
+        _ = query.firstMatch.waitForExistence(timeout: 15)
+        return query.allElementsBoundByIndex.first { $0.isHittable } ?? query.firstMatch
+    }
+
     private func assertAlive(_ app: XCUIApplication, _ message: String) {
         // Laisse le temps à un plantage de se produire.
         _ = app.wait(for: .notRunning, timeout: 2)
@@ -70,7 +77,8 @@ final class GestureTests: XCTestCase {
         field.tap()
         field.typeText("allu")
 
-        let row = app.buttons["allumer"]
+        // La ligne se nomme avec ses sens : on la trouve par le mot qu'elle porte.
+        let row = app.buttons.containing(.staticText, identifier: "allumer").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.staticTexts["bật, thắp"].waitForExistence(timeout: 5))
@@ -82,7 +90,7 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "le clavier est levé")
         XCTAssertNotEqual(field.value as? String, "allu", "l'ancien mot est parti")
         field.typeText("ven")
-        XCTAssertTrue(app.buttons["venir"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "venir").firstMatch.waitForExistence(timeout: 5))
     }
 
     func testTheBackButtonAlsoReturns() {
@@ -238,7 +246,8 @@ final class GestureTests: XCTestCase {
     /// Le livre ouvre l'entrée en feuille ; un glissement vers le bas rend la carte.
     func testTheReelEntrySwipesDownBackToTheCard() {
         let app = launch("-fixture", "returning", "-tab", "review", "-revealAfter", "60")
-        let book = app.buttons["Open the entry"]
+        // Les cartes voisines sont posées aussi : on touche celle de l'écran.
+        let book = onScreen(app, "Open the entry")
         XCTAssertTrue(book.waitForExistence(timeout: 15))
         book.tap()
         let like = app.buttons["entry.like"]
@@ -256,7 +265,7 @@ final class GestureTests: XCTestCase {
     /// La corbeille demande avant de retirer, puis passe au mot suivant.
     func testAJunkWordLeavesTheReel() {
         let app = launch("-fixture", "returning", "-tab", "review", "-revealAfter", "60")
-        let remove = app.buttons["reel.remove"]
+        let remove = onScreen(app, "reel.remove")
         XCTAssertTrue(remove.waitForExistence(timeout: 15))
         remove.tap()
         let confirm = app.buttons["reel.remove.confirm"]
