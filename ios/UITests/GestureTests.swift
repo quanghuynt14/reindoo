@@ -104,8 +104,10 @@ final class GestureTests: XCTestCase {
 
     func testSwipingBackTwiceThroughAStack() {
         let app = launch("-fixture", "returning", "-open", "allions")
-        XCTAssertTrue(app.buttons["allier"].waitForExistence(timeout: 15))
-        app.buttons["allier"].tap()
+        // allier vient avec son sens : la ligne se trouve par le mot qu'elle porte.
+        let allier = app.buttons.containing(.staticText, identifier: "allier").firstMatch
+        XCTAssertTrue(allier.waitForExistence(timeout: 15))
+        allier.tap()
         XCTAssertTrue(app.staticTexts["kết hợp"].waitForExistence(timeout: 5))
 
         swipeBack(app)
