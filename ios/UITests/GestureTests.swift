@@ -268,7 +268,7 @@ final class GestureTests: XCTestCase {
         let remove = onScreen(app, "reel.remove")
         XCTAssertTrue(remove.waitForExistence(timeout: 15))
         remove.tap()
-        let confirm = app.buttons["reel.remove.confirm"]
+        let confirm = onScreen(app, "reel.remove.confirm")
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "la confirmation est là")
         snap("reel-remove")
         confirm.tap()
