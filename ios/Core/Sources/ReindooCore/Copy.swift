@@ -142,37 +142,39 @@ public struct Copy: Equatable, Sendable {
     /// Une case que la langue n'a pas : falloir n'a pas de « je ».
     public var noSuchForm: String { pick("doesn’t exist", "n’existe pas", "không có") }
 
+    // Les noms de la grammaire française restent en français, quelle que soit
+    // la langue de l'interface : ce sont ceux des manuels et des tableaux, et
+    // ceux qu'on retrouve en classe. « Hiện tại (indicatif) » ne s'apprend nulle part.
+
     /// « 1ᵉʳ groupe · auxiliaire avoir ». Le groupe vient du fichier, en français.
     public func verbDetail(group: String, auxiliary: String) -> String {
-        let number = group.first(where: \.isNumber).map(String.init) ?? ""
-        let english = ["1": "1st", "2": "2nd", "3": "3rd"][number] ?? number
-        return pick("\(english) group · auxiliary \(auxiliary)", "\(group) · auxiliaire \(auxiliary)", "Nhóm \(number) · trợ động từ \(auxiliary)")
+        "\(group) · auxiliaire \(auxiliary)"
     }
 
     public func moodName(_ mood: String) -> String {
         switch mood {
-        case "ind": pick("Indicative", "Indicatif", "Trình bày (indicatif)")
-        case "cond": pick("Conditional", "Conditionnel", "Điều kiện (conditionnel)")
-        case "subj": pick("Subjunctive", "Subjonctif", "Giả định (subjonctif)")
-        default: pick("Imperative", "Impératif", "Mệnh lệnh (impératif)")
+        case "ind": "Indicatif"
+        case "cond": "Conditionnel"
+        case "subj": "Subjonctif"
+        default: "Impératif"
         }
     }
 
     /// Le nom d'un temps dans son mode : « Présent », « Passé composé ».
     public func tenseName(_ slot: String) -> String {
         switch slot {
-        case "ind.pres", "cond.pres", "subj.pres", "imper.pres": pick("Present", "Présent", "Hiện tại")
-        case "ind.pc": pick("Perfect", "Passé composé", "Quá khứ kép")
-        case "ind.imp", "subj.imp": pick("Imperfect", "Imparfait", "Quá khứ chưa hoàn thành")
-        case "ind.pqp", "subj.pqp": pick("Pluperfect", "Plus-que-parfait", "Quá khứ xa")
-        case "ind.ps": pick("Simple past", "Passé simple", "Quá khứ đơn")
-        case "ind.pa": pick("Past anterior", "Passé antérieur", "Quá khứ trước")
-        case "ind.fut": pick("Future", "Futur simple", "Tương lai đơn")
-        case "ind.fa": pick("Future perfect", "Futur antérieur", "Tương lai trước")
-        case "cond.passe", "subj.passe", "imper.passe": pick("Past", "Passé", "Quá khứ")
-        case "inf": pick("Infinitive", "Infinitif", "Nguyên mẫu")
-        case "part.pres": pick("Present participle", "Participe présent", "Phân từ hiện tại")
-        default: pick("Past participle", "Participe passé", "Phân từ quá khứ")
+        case "ind.pres", "cond.pres", "subj.pres", "imper.pres": "Présent"
+        case "ind.pc": "Passé composé"
+        case "ind.imp", "subj.imp": "Imparfait"
+        case "ind.pqp", "subj.pqp": "Plus-que-parfait"
+        case "ind.ps": "Passé simple"
+        case "ind.pa": "Passé antérieur"
+        case "ind.fut": "Futur simple"
+        case "ind.fa": "Futur antérieur"
+        case "cond.passe", "subj.passe", "imper.passe": "Passé"
+        case "inf": "Infinitif"
+        case "part.pres": "Participe présent"
+        default: "Participe passé"
         }
     }
 
@@ -180,14 +182,7 @@ public struct Copy: Equatable, Sendable {
     public func tenseLabel(_ slot: String) -> String {
         let mood = String(slot.prefix { $0 != "." })
         guard ["ind", "cond", "subj", "imper"].contains(mood) else { return tenseName(slot) }
-        let tense = tenseName(slot)
-        switch ui {
-        case .english: return "\(tense) \(moodName(mood).lowercased())"
-        case .french: return "\(moodName(mood)) \(tense.lowercased())"
-        case .vietnamese:
-            let french = ["ind": "indicatif", "cond": "conditionnel", "subj": "subjonctif", "imper": "impératif"][mood] ?? mood
-            return "\(tense) (\(french))"
-        }
+        return "\(moodName(mood)) \(tenseName(slot).lowercased())"
     }
 
     public var synonyms: String { pick("Synonyms", "Synonymes", "Đồng nghĩa") }

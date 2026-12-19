@@ -104,14 +104,18 @@ import Testing
         #expect(try app.state("conjugation.note", as: String.self) == nil, "aller n’a pas de note dans verbs.json")
     }
 
-    @Test func tenseNamesReadInEachLanguage() {
-        #expect(Copy(.french).tenseLabel("ind.pres") == "Indicatif présent")
-        #expect(Copy(.french).tenseLabel("subj.imp") == "Subjonctif imparfait")
-        #expect(Copy(.english).tenseLabel("ind.ps") == "Simple past indicative")
-        #expect(Copy(.vietnamese).tenseLabel("ind.pres") == "Hiện tại (indicatif)")
-        #expect(Copy(.vietnamese).tenseLabel("part.passe") == "Phân từ quá khứ")
-        #expect(Copy(.english).verbDetail(group: "1ᵉʳ groupe", auxiliary: "avoir") == "1st group · auxiliary avoir")
-        #expect(Copy(.vietnamese).verbDetail(group: "2ᵉ groupe", auxiliary: "avoir") == "Nhóm 2 · trợ động từ avoir")
+    @Test func tenseNamesStayFrenchInEveryLanguage() {
+        for language in [UILanguage.french, .english, .vietnamese] {
+            let copy = Copy(language)
+            #expect(copy.tenseLabel("ind.pres") == "Indicatif présent")
+            #expect(copy.tenseLabel("subj.imp") == "Subjonctif imparfait")
+            #expect(copy.tenseLabel("imper.pres") == "Impératif présent")
+            #expect(copy.tenseLabel("part.passe") == "Participe passé")
+            #expect(copy.moodName("cond") == "Conditionnel")
+            #expect(copy.verbDetail(group: "2ᵉ groupe", auxiliary: "être") == "2ᵉ groupe · auxiliaire être")
+        }
+        // Ce qui n'est pas un nom de grammaire suit l'interface.
+        #expect(Copy(.vietnamese).conjugation == "Chia động từ")
     }
 
     @Test func englishAndHanHaveNoConjugation() throws {
