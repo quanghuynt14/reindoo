@@ -127,6 +127,7 @@ struct EntryView: View {
                 if !state.readings.isEmpty {
                     ReadingList(readings: state.readings)
                         .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
                         .accessibilityIdentifier("entry.readings")
                 }
