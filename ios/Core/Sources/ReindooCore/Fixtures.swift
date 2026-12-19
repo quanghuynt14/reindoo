@@ -29,7 +29,7 @@ public enum Fixture: String, Sendable, CaseIterable {
     {"_collection":"dictionary_forms","form":"vais","sourceLanguage":"french","lemmas":["aller"]}
     {"_collection":"dictionary_forms","form":"élève","sourceLanguage":"french","lemmas":["élever"]}
     {"_collection":"dictionary","word":"go","sourceLanguage":"english","targetLanguage":"vietnamese","translated":"đi","rank":990,"ipa":["/ɡəʊ/","/ɡoʊ/"],"explains":[{"explain":"Đi, đi đến.","synonyms":["move"],"antonyms":["come","stay"],"exampleSentences":[{"sourceSentence":"Let's go home.","targetTranslation":"Về nhà thôi."}]}]}
-    {"_collection":"dictionary","word":"went","sourceLanguage":"english","targetLanguage":"vietnamese","translated":"quá khứ của go","rank":400,"explains":[{"explain":"Động từ quá khứ của go.","synonyms":[],"antonyms":[],"exampleSentences":[]}]}
+    {"_collection":"dictionary","word":"went","sourceLanguage":"english","targetLanguage":"vietnamese","translated":"quá khứ của go","rank":400,"explains":[{"explain":"(Động từ) quá khứ của go.","synonyms":[],"antonyms":[],"exampleSentences":[]}]}
     {"_collection":"dictionary","word":"gone","sourceLanguage":"english","targetLanguage":"vietnamese","translated":"đã đi","rank":380,"explains":[{"explain":"Đã đi, đã mất.","synonyms":[],"antonyms":[],"exampleSentences":[]}]}
     {"_collection":"dictionary_forms","form":"went","sourceLanguage":"english","lemmas":["go"]}
     {"_collection":"dictionary_forms","form":"goes","sourceLanguage":"english","lemmas":["go"]}

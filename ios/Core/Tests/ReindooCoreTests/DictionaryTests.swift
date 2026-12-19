@@ -122,6 +122,10 @@ import Testing
         #expect(try app.state("roots.0.meanings.0.text") == "đi")
         #expect(try app.state("rootsTitle") == Harness.copy.formOf("went"))
         #expect(try app.state("alsoFrom") == [String](), "il n'est pas répété en simple renvoi")
+        // Son seul sens redit la ligne du haut : il ne se lit pas deux fois.
+        #expect(try app.state("translated") == "quá khứ của go")
+        #expect((try app.state("senses", as: [Any].self))?.isEmpty == true)
+        #expect((try app.state("senseGroups", as: [Any].self))?.isEmpty == true)
 
         // Toucher la ligne ouvre le mot de base.
         try app.do("open", #"{"word":"go"}"#)

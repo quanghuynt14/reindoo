@@ -136,8 +136,46 @@ struct EntryView: View {
             }
         }
 
-        // « went » ne dit que « quá khứ của go » : le mot de base vient avec
-        // son sens, dans une carte qu'on touche pour l'ouvrir.
+        // Une catégorie, une carte : les sens s'y suivent, numérotés, sous un
+        // trait fin. Le titre de langue et la catégorie restent sur le fond.
+        ForEach(state.senseGroups, id: \.id) { group in
+            VStack(alignment: .leading, spacing: 8) {
+                if let heading = group.heading {
+                    Text(heading)
+                        .font(.title3.weight(.bold))
+                        .padding(.top, group.id == 0 ? 0 : Theme.gap)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                if let category = group.category {
+                    Text(category)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .textCase(.uppercase)
+                        .padding(.leading, 4)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(group.shown.enumerated()), id: \.element) { offset, index in
+                        if offset > 0 { Divider().padding(.vertical, 14) }
+                        SenseRow(sense: state.senses[index], numbered: state.senses.count > 1) { model.send(.open($0)) }
+                    }
+                    if let more = group.moreLabel {
+                        Divider().padding(.vertical, 12)
+                        Button { model.send(.showAllSenses(group.id)) } label: {
+                            Label(more, systemImage: "chevron.down")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .accessibilityIdentifier("entry.senses.more")
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+            }
+        }
+
+        // Le sens d'abord, la grammaire ensuite. « went » ne dit que « quá khứ
+        // của go » : le mot de base vient avec son sens, et se touche pour s'ouvrir.
         if !state.roots.isEmpty {
             RootsCard(title: state.rootsTitle, roots: state.roots) { model.send(.open($0)) }
                 .accessibilityIdentifier("entry.roots")
@@ -146,20 +184,6 @@ struct EntryView: View {
         if !state.alsoForms.isEmpty {
             RootsCard(title: state.alsoFormsTitle, roots: state.alsoForms) { model.send(.open($0)) }
                 .accessibilityIdentifier("entry.alsoForms")
-        }
-
-        // Un sens, une carte : l'œil saute de l'une à l'autre sans lire ce
-        // qu'il y a entre. Le titre de langue, lui, reste sur le fond.
-        ForEach(state.senses, id: \.index) { sense in
-            VStack(alignment: .leading, spacing: 10) {
-                if let heading = sense.heading {
-                    Text(heading)
-                        .font(.title3.weight(.bold))
-                        .padding(.top, sense.index == 0 ? 0 : Theme.gap)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                SenseCard(sense: sense, numbered: state.senses.count > 1) { model.send(.open($0)) }
-            }
         }
 
         if let conjugation = state.conjugation {
@@ -212,38 +236,32 @@ struct EntryView: View {
     }
 }
 
-/// Un sens : la catégorie et le numéro en tête, la glose en gras, l'autre
-/// langue dessous, puis les exemples, plus petits, sous un trait. Ce qu'on
+/// Un sens dans sa carte : le numéro à gauche, la glose en gras, l'autre
+/// langue dessous, puis les exemples, plus petits, en retrait. Ce qu'on
 /// cherche se lit d'abord ; le reste attend qu'on le veuille.
-private struct SenseCard: View {
+private struct SenseRow: View {
     let sense: EntryViewModel.SenseState
     let numbered: Bool
     let open: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if numbered || sense.category != nil {
-                HStack(spacing: 8) {
-                    if numbered {
-                        Text("\(sense.number)")
-                            .font(.footnote.weight(.bold).monospacedDigit())
-                            .foregroundStyle(.tint)
-                            .frame(minWidth: 24, minHeight: 24)
-                            .background(.tint.opacity(0.12), in: .circle)
-                    }
-                    if let category = sense.category {
-                        Text(category)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(.fill.tertiary, in: .capsule)
-                    }
-                }
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            if numbered {
+                Text("\(sense.number)")
+                    .font(.footnote.weight(.bold).monospacedDigit())
+                    .foregroundStyle(.tint)
+                    .frame(minWidth: 22, minHeight: 22)
+                    .background(.tint.opacity(0.12), in: .circle)
             }
+            content
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(sense.explain)
-                    .font(.title3.weight(.semibold))
+                    .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                 if let also = sense.also, let tag = sense.alsoTag {
@@ -257,8 +275,7 @@ private struct SenseCard: View {
                 }
             }
             if !sense.examples.isEmpty {
-                Divider()
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 12) {
                     ForEach(sense.examples, id: \.sourceSentence) { example in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(example.sourceSentence)
@@ -281,6 +298,10 @@ private struct SenseCard: View {
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
+                        .padding(.leading, 10)
+                        .overlay(alignment: .leading) {
+                            Rectangle().fill(.tint.opacity(0.35)).frame(width: 2)
+                        }
                     }
                 }
             }
@@ -303,9 +324,7 @@ private struct SenseCard: View {
                 WordChips(title: sense.antonymsTitle, words: sense.antonyms, open: open)
             }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
     }
 }
 

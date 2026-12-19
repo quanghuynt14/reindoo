@@ -185,6 +185,10 @@ public struct Copy: Equatable, Sendable {
         return "\(moodName(mood)) \(tenseName(slot).lowercased())"
     }
 
+    /// Toujours au moins deux : une carte ne se replie pas pour un seul sens.
+    public func moreSenses(_ count: Int) -> String {
+        pick("Show \(count) more meanings", "Voir \(count) autres sens", "Xem thêm \(count) nghĩa")
+    }
     public var synonyms: String { pick("Synonyms", "Synonymes", "Đồng nghĩa") }
     public var antonyms: String { pick("Antonyms", "Antonymes", "Trái nghĩa") }
     public var derived: String { pick("Derived words", "Dérivés", "Từ phái sinh") }

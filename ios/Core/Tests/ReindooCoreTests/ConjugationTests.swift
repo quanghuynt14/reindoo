@@ -77,7 +77,9 @@ import Testing
         #expect(try app.state("word") == "forme")
         #expect(try app.words("roots") == ["former"])
         let readings: [[String: Any]] = try #require(try app.state("roots.0.readings"))
-        #expect(readings.compactMap { $0["text"] as? String } == ["je forme", "il forme", "que je forme", "qu’il forme", "forme"])
+        // Une ligne par temps : les personnes d'un même temps se suivent.
+        #expect(readings.compactMap { $0["text"] as? String } == ["je forme, il forme", "que je forme, qu’il forme", "forme"])
+        #expect(readings.compactMap { $0["tense"] as? String } == ["Indicatif présent", "Subjonctif présent", "Impératif présent"])
         #expect(try app.state("conjugation", as: [String: Any].self) == nil, "un nom n'a pas de tableau")
     }
 

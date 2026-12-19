@@ -44,6 +44,9 @@ public final class EntryViewModel: Introspectable, Identifiable {
         /// verbe français que `conjugaison` connaît.
         public var conjugation: ConjugationState?
         public var senses: [SenseState] = []
+        /// Les sens rangés pour l'œil : une carte par suite de même langue et
+        /// de même catégorie. Une longue suite se replie.
+        public var senseGroups: [SenseGroup] = []
         public var derivedTitle = ""
         public var derived: [String] = []
         public var wiki: String?
@@ -63,6 +66,17 @@ public final class EntryViewModel: Introspectable, Identifiable {
         public var suggestions: [String] = []
         /// Le mot manque ici, mais l'autre dictionnaire l'a.
         public var elsewhere: [Elsewhere] = []
+    }
+
+    /// Une carte de sens : son titre de langue, sa catégorie, et les sens
+    /// qu'elle montre, par leur index dans `senses`.
+    public struct SenseGroup: Codable, Equatable, Sendable {
+        public var id: Int
+        public var heading: String?
+        public var category: String?
+        public var shown: [Int]
+        /// « Xem thêm 12 nghĩa » : absent quand tout est montré.
+        public var moreLabel: String?
     }
 
     public struct Root: Codable, Equatable, Sendable {
@@ -160,6 +174,8 @@ public final class EntryViewModel: Introspectable, Identifiable {
         case hideMemo
         /// Tous les temps du tableau, ou les seuls utiles.
         case toggleConjugation
+        /// Déplier une carte de sens repliée.
+        case showAllSenses(Int)
     }
 
     public private(set) var state = State()
@@ -173,6 +189,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
     private let copy: Copy
     private var entry: Entry?
     private var typed = ""
+    private var unfolded: Set<Int> = []
 
     /// `remembers` : chercher un mot l'inscrit à l'historique ; le revoir en
     /// révision, non — sinon réviser changerait l'ordre de ce qu'on révise.
@@ -263,12 +280,78 @@ public final class EntryViewModel: Introspectable, Identifiable {
     private func layout() {
         guard let entry else { return }
         let shown = Self.read(entry, edition: edition, copy: copy, user: user)
-        state.senses = shown.senses
         state.translated = shown.top.first?.text ?? Text.withoutAsides(entry.translated)
         let tops = Self.topLines(shown, copy: copy)
         state.translatedTag = tops.first?.tag
         state.alsoTranslated = tops.count > 1 ? tops[1].text : nil
         state.alsoTranslatedTag = tops.count > 1 ? tops[1].tag : nil
+        state.senses = Self.withoutEcho(shown.senses, of: [state.translated, state.alsoTranslated].compactMap { $0 })
+        group()
+    }
+
+    /// Un sens qui redit la ligne du haut, sans rien de plus, ne se lit pas
+    /// deux fois : « went », « quá khứ của go », en tête puis dans la carte.
+    /// Son titre et sa catégorie passent au sens suivant ; les numéros suivent.
+    static func withoutEcho(_ senses: [SenseState], of tops: [String]) -> [SenseState] {
+        func bare(_ text: String) -> String {
+            Text.withoutAsides(text).lowercased()
+                .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        }
+        let echoes = Set(tops.map(bare))
+        func isEcho(_ sense: SenseState) -> Bool {
+            echoes.contains(bare(sense.explain)) && (sense.also.map { echoes.contains(bare($0)) } ?? true)
+                && sense.examples.isEmpty && sense.note == nil && sense.synonyms.isEmpty && sense.antonyms.isEmpty
+        }
+        var kept: [SenseState] = []
+        var carried: (heading: String?, category: String?, language: Language)?
+        for sense in senses {
+            var sense = sense
+            if let carry = carried, carry.language == sense.language {
+                sense.heading = sense.heading ?? carry.heading
+                sense.category = sense.category ?? carry.category
+            }
+            carried = nil
+            if isEcho(sense) {
+                carried = (sense.heading, sense.category, sense.language)
+                continue
+            }
+            kept.append(sense)
+        }
+        // Les index et les numéros se refont sur ce qui reste.
+        var number = 0
+        return kept.enumerated().map { index, sense in
+            var sense = sense
+            let starts = index == 0 || kept[index - 1].language != sense.language
+            number = starts ? 1 : number + 1
+            sense.index = index
+            sense.number = number
+            return sense
+        }
+    }
+
+    /// Au-delà de cinq sens, une carte n'en montre que quatre : le reste se
+    /// déplie à la demande. Les premiers sens sont les plus courants.
+    private func group() {
+        state.senseGroups = Self.groups(of: state.senses, unfolded: unfolded, copy: copy)
+    }
+
+    static func groups(of senses: [SenseState], unfolded: Set<Int>, copy: Copy) -> [SenseGroup] {
+        var groups: [SenseGroup] = []
+        var members: [[Int]] = []
+        for sense in senses {
+            if groups.isEmpty || sense.heading != nil || sense.category != nil {
+                groups.append(SenseGroup(id: groups.count, heading: sense.heading, category: sense.category, shown: [], moreLabel: nil))
+                members.append([])
+            }
+            members[members.count - 1].append(sense.index)
+        }
+        for id in groups.indices {
+            let all = members[id]
+            let folded = all.count > 5 && !unfolded.contains(id)
+            groups[id].shown = folded ? Array(all.prefix(4)) : all
+            groups[id].moreLabel = folded ? copy.moreSenses(all.count - 4) : nil
+        }
+        return groups
     }
 
     /// Les sens d'un mot tels que le réglage les veut lire. Un seul choix
@@ -286,10 +369,18 @@ public final class EntryViewModel: Introspectable, Identifiable {
         return glosses(of: entry, edition: edition, copy: copy, order: order, hidden: hidden)
     }
 
+    /// Une ligne par temps : « je forme, il forme », Indicatif présent.
     static func readings(of form: String, in verb: Verb, copy: Copy) -> [Reading] {
-        Conjugation.analyses(of: form, in: verb)
-            .filter { $0.slot != "inf" }
-            .map { Reading(text: $0.conjugated, tense: copy.tenseLabel($0.slot)) }
+        var readings: [Reading] = []
+        for analysis in Conjugation.analyses(of: form, in: verb) where analysis.slot != "inf" {
+            let tense = copy.tenseLabel(analysis.slot)
+            if let at = readings.firstIndex(where: { $0.tense == tense }) {
+                readings[at].text += ", " + analysis.conjugated
+            } else {
+                readings.append(Reading(text: analysis.conjugated, tense: tense))
+            }
+        }
+        return readings
     }
 
     private func drawConjugation(expanded: Bool) {
@@ -503,6 +594,10 @@ public final class EntryViewModel: Introspectable, Identifiable {
         case .toggleConjugation:
             guard let shown = state.conjugation else { return }
             drawConjugation(expanded: !shown.isExpanded)
+        case .showAllSenses(let id):
+            guard state.senseGroups.indices.contains(id) else { return }
+            unfolded.insert(id)
+            group()
         case .hideMemo:
             state.isMemoShown = false
         }
@@ -513,7 +608,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
     public var nodeName: String { "entry" }
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
-    public var nodeActions: [(name: String, input: String)] { [("open", "{word}"), ("openElsewhere", "{name: \(names)}"), ("like", ""), ("showMemo", ""), ("hideMemo", ""), ("toggleConjugation", "")] }
+    public var nodeActions: [(name: String, input: String)] { [("open", "{word}"), ("openElsewhere", "{name: \(names)}"), ("like", ""), ("showMemo", ""), ("hideMemo", ""), ("toggleConjugation", ""), ("showAllSenses", "{id}")] }
 
     private var names: String { languages.map(\.rawValue).joined(separator: "|") }
 
@@ -530,6 +625,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
         case "showMemo": send(.showMemo)
         case "hideMemo": send(.hideMemo)
         case "toggleConjugation": send(.toggleConjugation)
+        case "showAllSenses": send(.showAllSenses(try Input.decode(Input.Number.self, input, action: action, expected: "{id}").id))
         default: return false
         }
         return true
