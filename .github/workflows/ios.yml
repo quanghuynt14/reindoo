@@ -254,7 +254,7 @@ jobs:
       # Provisoire : les captures et les gestes prennent vingt-cinq minutes.
       # On construit seulement. Retirer `if: false` pour les retrouver.
       - name: Capturer les écrans
-        if: false
+        if: true
         working-directory: ios
         run: |
           set -euo pipefail
@@ -276,6 +276,16 @@ jobs:
               xcrun simctl io "$device" screenshot "shots/$name-$look.png"
             done
           }
+          # Provisoire : seulement les écrans de ce changement.
+          shoot entry-found     -fixture returning -open allions
+          shoot entry-eleve     -fixture returning -open élève
+          shoot entry-root      -fixture returning -open went
+          shoot entry-forme     -fixture returning -open forme
+          shoot real-long      -open prendre
+          shoot real-entry     -open allions
+          shoot real-english   -open went
+          shoot real-eleve     -open élève
+          exit 0
           shoot search-empty    -fixture sample
           shoot search-recents  -fixture returning
           shoot search-typing   -fixture sample -query all
@@ -349,7 +359,7 @@ jobs:
           PY
           exit $status
       - uses: actions/upload-artifact@v4
-        if: false
+        if: always()
         with:
           name: screenshots
           path: ios/shots
