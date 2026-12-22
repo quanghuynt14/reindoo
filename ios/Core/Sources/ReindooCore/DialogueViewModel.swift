@@ -106,7 +106,9 @@ public final class DialogueViewModel: Introspectable {
         guard !stories.isEmpty else { return }
         switch action {
         case .appear:
-            break
+            // Rien n'a pu changer pendant l'absence : ni l'histoire ni la
+            // tournure ouverte ne bougent.
+            return
         case .advance:
             if step <= stories[index].lines.count { step += 1 } else { go(to: index + 1) }
         case .rewind:

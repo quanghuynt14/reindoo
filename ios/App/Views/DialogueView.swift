@@ -220,7 +220,8 @@ struct DialogueView: View {
     }
 }
 
-/// Une réplique et celui qui la dit. La dernière est plus grande.
+/// Une réplique et celui qui la dit. Le texte garde sa taille quand la suivante
+/// arrive : rétréci en route, il se recoupait et ses mots se chevauchaient.
 private struct BubbleRow: View {
     let bubble: DialogueViewModel.Bubble
     let isLast: Bool
@@ -233,7 +234,7 @@ private struct BubbleRow: View {
             if bubble.isLeading { head } else { Spacer(minLength: 24) }
             VStack(alignment: .leading, spacing: 8) {
                 Text(line)
-                    .font(.system(isLast ? .title2 : .body, design: .serif).weight(.semibold))
+                    .font(.system(.title3, design: .serif).weight(.semibold))
                     .tint(Theme.accent)
                     .fixedSize(horizontal: false, vertical: true)
                     // Les tournures sont des liens : on les touche dans la phrase.
@@ -273,7 +274,7 @@ private struct BubbleRow: View {
     @ViewBuilder
     private var head: some View {
         if let species = Species(rawValue: bubble.species) {
-            let size: CGFloat = isLast ? 76 : 48
+            let size: CGFloat = 64
             SketchView(.head(.animal(species, isLast ? .happy : .calm)))
                 .frame(width: size, height: size)
                 .clipShape(.circle)
