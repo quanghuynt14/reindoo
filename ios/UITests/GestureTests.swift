@@ -64,8 +64,9 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(like.waitForExistence(timeout: 5))
         XCTAssertFalse(like.isSelected)
         like.tap()
-        XCTAssertTrue(like.isSelected, "le cœur se pose")
+        // La phrase d'abord : elle part après deux secondes et demie.
         XCTAssertTrue(app.staticTexts["like.notice"].waitForExistence(timeout: 2), "une phrase dit ce que le cœur fait")
+        XCTAssertTrue(like.isSelected, "le cœur se pose")
         snap("entry-liked")
         like.tap()
         XCTAssertFalse(like.isSelected, "le cœur se retire")
