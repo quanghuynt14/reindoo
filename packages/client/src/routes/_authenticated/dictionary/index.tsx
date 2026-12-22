@@ -519,6 +519,16 @@ function DictionarySearch() {
                   </CardFooter>
                 </>
               )}
+              {/* Pas d'article derrière : l'entrée est de nous, écrite avec
+                  Claude. Le lecteur doit le savoir avant de s'y fier. */}
+              {!result.wiki && result.sourceLanguage === LANGUAGE.FRENCH && (
+                <>
+                  <Separator />
+                  <CardFooter className="pt-4">
+                    <p className="text-sm text-muted-foreground">Reindoo soạn cùng Claude (AI)</p>
+                  </CardFooter>
+                </>
+              )}
             </Card>
           </div>
         )}

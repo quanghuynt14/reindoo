@@ -17,7 +17,7 @@ import { SECTION, anchor } from '@/components/landing/sections'
 
 const NAV = [
   { id: SECTION.tools, label: 'Công cụ' },
-  { id: SECTION.noAi, label: 'Vì sao không có AI' },
+  { id: SECTION.noAi, label: 'AI nằm ở đâu' },
   { id: SECTION.source, label: 'Nguồn dữ liệu' },
   { id: SECTION.checklist, label: 'Nó làm được gì' },
 ]

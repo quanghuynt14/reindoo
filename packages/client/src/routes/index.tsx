@@ -91,10 +91,10 @@ const CHECKLIST: Array<{ question: string; yes: boolean }> = [
   { question: 'Vẫn thấy đúng dạng mình đã gõ trên màn hình?', yes: true },
   { question: 'Gõ « went », có luôn cả « go » để bấm sang?', yes: true },
   { question: 'Gõ sai chính tả, vẫn gợi ý được từ gần nhất?', yes: true },
-  { question: 'Có phiên âm IPA?', yes: true },
+  { question: 'Từ tiếng Pháp nào cũng có phiên âm IPA?', yes: true },
   { question: 'Bấm một cái là máy đọc to từ đó?', yes: true },
-  { question: 'Có đồng nghĩa và trái nghĩa?', yes: true },
-  { question: 'Có câu ví dụ, kèm bản dịch tiếng Việt?', yes: true },
+  { question: 'Từ tiếng Pháp nào cũng có câu ví dụ, kèm bản dịch?', yes: true },
+  { question: 'Mục từ do AI soạn thì ghi rõ là do AI soạn?', yes: true },
   { question: 'Gắn sao một từ để dành lại?', yes: true },
   { question: 'Xem lại toàn bộ lịch sử tra cứu?', yes: true },
   { question: 'Chia sẻ một mục từ bằng một đường link?', yes: true },
@@ -102,9 +102,9 @@ const CHECKLIST: Array<{ question: string; yes: boolean }> = [
   { question: 'Có bảng lệnh ⌘K để tra mà không rời bàn phím?', yes: true },
   { question: 'Có chế độ tối?', yes: true },
   { question: 'Dùng được trên điện thoại?', yes: true },
-  { question: 'Mỗi nghĩa đều dẫn về bài Wiktionary gốc?', yes: true },
+  { question: 'Mục từ tiếng Anh nào cũng dẫn về bài Wiktionary gốc?', yes: true },
   { question: 'Nói thẳng khi không có từ, thay vì bịa ra một nghĩa?', yes: true },
-  { question: 'Chạy được mà không cần hỏi một mô hình ngôn ngữ nào?', yes: true },
+  { question: 'Tra từ mà không phải chờ một mô hình ngôn ngữ trả lời?', yes: true },
   { question: 'Có quảng cáo chen vào giữa mục từ?', yes: false },
   { question: 'Có bán lịch sử tra cứu của bạn cho ai không?', yes: false },
 ]
@@ -122,10 +122,10 @@ const CHECKLIST: Array<{ question: string; yes: boolean }> = [
  * et sa mise en ligne. Quand `EXPECTED` bouge, c'est ici qu'il faut revenir.
  */
 const NUMBERS = [
-  { value: '46.160', label: 'mục từ tiếng Pháp' },
+  { value: '9.733', label: 'mục từ tiếng Pháp' },
   { value: '119.108', label: 'mục từ tiếng Anh' },
   { value: '2', label: 'cặp ngôn ngữ, và chỉ hai' },
-  { value: '1', label: 'nguồn, kiểm chứng được từng dòng' },
+  { value: '0', label: 'mô hình ngôn ngữ chạy lúc bạn tra từ' },
 ]
 
 function LandingPage() {
@@ -145,8 +145,9 @@ function LandingPage() {
               nghĩa đó đến từ đâu.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-              46.160 mục từ tiếng Pháp và 119.108 mục từ tiếng Anh, giải nghĩa bằng tiếng
-              Việt, biên dịch sẵn từ Wiktionary. Không có mô hình ngôn ngữ nào đoán hộ bạn.
+              9.733 mục từ tiếng Pháp do Reindoo soạn cùng Claude, 119.108 mục từ tiếng Anh
+              lấy từ Wiktionary, tất cả giải nghĩa bằng tiếng Việt. Mọi thứ có sẵn từ trước:
+              lúc bạn tra, không có mô hình ngôn ngữ nào đoán hộ.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -228,8 +229,8 @@ function LandingPage() {
             sã.
           </p>
           <p>
-            Bạn hỏi một con AI. Nó trả lời trôi chảy, tự tin, đầy đủ — và bạn không có cách
-            nào biết được nó đúng hay nó vừa bịa ra.
+            Bạn hỏi một con AI. Nó trả lời trôi chảy, tự tin, dài cả màn hình — và lần sau
+            hỏi lại đúng từ ấy, nó trả lời khác.
           </p>
           <p>
             Thế là bạn mở thêm bốn tab. Đến tab thứ tư thì bạn quên mất câu đang đọc là câu
@@ -265,7 +266,7 @@ function LandingPage() {
         <div className="grid items-center gap-12 lg:grid-cols-2">
           <div>
             <h2 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-              Từ điển này từng đi hỏi một mô hình ngôn ngữ. Chúng tôi đã gỡ nó ra.
+              Từ điển này từng hỏi một mô hình ngôn ngữ mỗi lần bạn tra. Giờ thì không.
             </h2>
             <div className="mt-6 space-y-5 text-lg leading-relaxed text-muted-foreground">
               <p>
@@ -274,8 +275,10 @@ function LandingPage() {
                 bịa thì trôi chảy hơn, và tệ hơn hẳn.
               </p>
               <p>
-                Bây giờ mỗi mục từ đến từ một lexicon đã biên dịch sẵn, đọc thẳng từ cơ sở
-                dữ liệu. Từ điển là hữu hạn.
+                Bây giờ mỗi mục từ được soạn xong từ trước và đọc thẳng từ cơ sở dữ liệu.
+                Phần tiếng Pháp vẫn do AI soạn, nhưng soạn một lần, dựa trên cách dùng thật,
+                rồi giữ nguyên: ai tra cũng thấy như nhau, và chỗ nào sai thì sửa được. Từ
+                điển là hữu hạn.
               </p>
               <p className="text-foreground">
                 Và vì nó hữu hạn,{' '}
@@ -297,19 +300,21 @@ function LandingPage() {
           <div className="grid items-start gap-12 lg:grid-cols-2">
             <div>
               <h2 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-                Mỗi nghĩa đều chỉ ra chỗ nó đến.
+                Mỗi mục từ đều nói nó đến từ đâu.
               </h2>
               <div className="mt-6 space-y-5 text-lg leading-relaxed text-muted-foreground">
                 <p>
-                  Nội dung lấy từ Wiktionary tiếng Việt. Có chỗ mỏng, có chỗ cũ — chúng tôi
-                  không giấu điều đó.
+                  Tiếng Anh lấy từ Wiktionary tiếng Việt. Có chỗ mỏng, có chỗ cũ. Cuối mỗi mục
+                  từ có một dòng: <em>Kiểm tra trên vi.wiktionary</em>. Nó mở ra đúng bài đã
+                  sinh ra cái nghĩa bạn vừa đọc.
                 </p>
                 <p>
-                  Nên cuối mỗi mục từ có một dòng: <em>Kiểm tra trên vi.wiktionary</em>. Nó
-                  mở ra đúng bài đã sinh ra cái nghĩa bạn vừa đọc.
+                  Tiếng Pháp do Reindoo soạn cùng Claude, một mô hình ngôn ngữ: những từ hay gặp
+                  nhất, với câu ví dụ viết riêng cho từng từ. Chưa có người đọc lại hết từng
+                  mục, nên vẫn có thể có chỗ sai. Dòng cuối mỗi mục từ ghi rõ là do AI soạn.
                 </p>
                 <p className="text-foreground">
-                  Bỏ dòng đó đi thì cuốn từ điển trở nên không thể bắt bẻ — mà{' '}
+                  Bỏ những dòng đó đi thì cuốn từ điển trở nên không thể bắt bẻ — mà{' '}
                   <span className="font-semibold">
                     không thể bắt bẻ không phải là đúng
                   </span>
@@ -321,7 +326,7 @@ function LandingPage() {
               <EntrySpecimen entry={ENGLISH_SPECIMEN} />
               <p className="mt-3 text-sm text-muted-foreground">
                 <span className="font-serif">went</span> có mục từ riêng, và cả nội dung của
-                nó là « dạng quá khứ của go ». Hiện nó một mình là trả cho người đọc một cái
+                nó là « động từ quá khứ của go ». Hiện nó một mình là trả cho người đọc một cái
                 trỏ thay vì một nghĩa — nên <span className="font-serif">go</span> luôn đi
                 kèm, và bấm được.
               </p>
