@@ -53,6 +53,9 @@ public final class EntryViewModel: Introspectable, Identifiable {
         /// Le cœur, le même que dans le reel : un mot aimé y revient plus souvent.
         public var isLiked = false
         public var likeLabel = ""
+        /// Ce que le cœur vient de changer, une fois posé ou retiré.
+        public var likedNotice = ""
+        public var unlikedNotice = ""
         public var listenLabel = ""
         /// Ce qui aide à retenir le mot. Absent : pas de bouton au cerveau.
         public var memo: MemoState?
@@ -204,6 +207,8 @@ public final class EntryViewModel: Introspectable, Identifiable {
         self.copy = copy
         state.language = language
         state.likeLabel = copy.like
+        state.likedNotice = copy.likedNotice
+        state.unlikedNotice = copy.unlikedNotice
         state.listenLabel = copy.listen
         state.memoLabel = copy.memo
         state.closeLabel = copy.close

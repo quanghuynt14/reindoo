@@ -3,6 +3,7 @@ import SwiftUI
 
 struct EntryView: View {
     let model: EntryViewModel
+    @State private var notice: String?
 
     var body: some View {
         let state = model.state
@@ -34,7 +35,10 @@ struct EntryView: View {
             }
             if state.status == .found {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { model.send(.like) } label: {
+                    Button {
+                        model.send(.like)
+                        notice = model.state.isLiked ? model.state.likedNotice : model.state.unlikedNotice
+                    } label: {
                         Image(systemName: state.isLiked ? "heart.fill" : "heart")
                             .foregroundStyle(state.isLiked ? Color(red: 1, green: 0.36, blue: 0.42) : Color.primary)
                             .symbolEffect(.bounce, value: state.isLiked)
@@ -47,6 +51,7 @@ struct EntryView: View {
                 }
             }
         }
+        .likeNotice($notice)
         .onDisappear { Speaker.shared.stop() }
         .sheet(isPresented: Binding(
             get: { model.state.isMemoShown },

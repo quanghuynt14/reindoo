@@ -5,6 +5,7 @@ struct SearchView: View {
     let model: SearchViewModel
     let title: String
     @State private var showsSettings = false
+    @FocusState private var isTyping: Bool
 
     var body: some View {
         let state = model.state
@@ -33,13 +34,26 @@ struct SearchView: View {
             }
         }
         .navigationTitle(title)
-        // Revenu d'une entrée, le champ est vide et a le curseur : Core le dit.
-        .searchable(
-            text: Binding(get: { state.query }, set: { model.send(.setQuery($0)) }),
-            isPresented: Binding(get: { state.isFieldActive }, set: { model.send(.setFieldActive($0)) }),
-            placement: .navigationBarDrawer(displayMode: .always),
-            prompt: state.prompt
-        )
+        // Toucher ou faire défiler la page, hors du champ, baisse le clavier.
+        // Le geste accompagne celui des lignes : un mot s'ouvre toujours.
+        .scrollDismissesKeyboard(.immediately)
+        .simultaneousGesture(TapGesture().onEnded { isTyping = false })
+        // Le champ est en bas, sous le pouce. Il monte avec le clavier.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            SearchBar(
+                text: Binding(get: { state.query }, set: { model.send(.setQuery($0)) }),
+                prompt: state.prompt, clearLabel: state.clearLabel, isTyping: $isTyping,
+                clear: { model.send(.clear) }, submit: { model.send(.submit) }
+            )
+        }
+        // Revenu d'une entrée, le champ est vide et a le curseur : Core le dit,
+        // le champ suit ; sous le doigt, c'est Core qui l'apprend.
+        .onChange(of: state.isFieldActive, initial: true) { _, active in
+            if isTyping != active { isTyping = active }
+        }
+        .onChange(of: isTyping) { _, typing in
+            if model.state.isFieldActive != typing { model.send(.setFieldActive(typing)) }
+        }
         .toolbar {
             HerdToolbarItem()
             // Un seul bouton réglages. Il ouvre un petit panneau sous le
@@ -55,9 +69,6 @@ struct SearchView: View {
                 }
             }
         }
-        .onSubmit(of: .search) { model.send(.submit) }
-        .autocorrectionDisabled()
-        .textInputAutocapitalization(.never)
         .onAppear {
             model.send(.appear)
             #if DEBUG
@@ -65,6 +76,56 @@ struct SearchView: View {
             if ProcessInfo.processInfo.arguments.contains("-settings") { showsSettings = true }
             #endif
         }
+    }
+}
+
+/// Le champ de recherche, une pilule posée en bas de la page. Toute la pilule
+/// se touche, pas seulement le texte.
+private struct SearchBar: View {
+    @Binding var text: String
+    let prompt: String
+    let clearLabel: String
+    var isTyping: FocusState<Bool>.Binding
+    let clear: () -> Void
+    let submit: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(prompt, text: $text)
+                .focused(isTyping)
+                .submitLabel(.search)
+                .onSubmit(submit)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .accessibilityIdentifier("search.field")
+            if !text.isEmpty {
+                Button {
+                    clear()
+                    isTyping.wrappedValue = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(clearLabel)
+                .accessibilityIdentifier("search.clear")
+                .padding(.trailing, -12)
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 50)
+        .background(Color(.secondarySystemBackground), in: .capsule)
+        .overlay(Capsule().strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5))
+        .contentShape(.capsule)
+        .onTapGesture { isTyping.wrappedValue = true }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
     }
 }
 

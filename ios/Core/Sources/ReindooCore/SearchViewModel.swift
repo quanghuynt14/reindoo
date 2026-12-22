@@ -24,6 +24,8 @@ public final class SearchViewModel: Introspectable {
         public var meaningsTitle = ""
         public var reorderHint = ""
         public var prompt = ""
+        /// La croix du champ.
+        public var clearLabel = ""
         /// Ce que l'utilisateur peut compléter. Vide quand le champ l'est.
         public var completions: [Row] = []
         /// Les derniers mots vus. Montrés quand le champ est vide.
@@ -97,6 +99,7 @@ public final class SearchViewModel: Introspectable {
         self.edition = edition
         self.open = open
         state.recentsTitle = copy.recents
+        state.clearLabel = copy.clearField
         state.settingsTitle = copy.dictionarySettings
         state.searchInTitle = copy.searchIn
         state.meaningsTitle = copy.meaningsIn

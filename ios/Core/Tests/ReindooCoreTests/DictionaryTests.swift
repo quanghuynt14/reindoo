@@ -736,6 +736,8 @@ import Testing
         #expect(try app.screen == "entry")
         #expect(try app.state("isLiked") == false)
         #expect(try app.state("likeLabel") == Harness.copy.like)
+        #expect(try app.state("likedNotice") == Harness.copy.likedNotice)
+        #expect(try app.state("unlikedNotice") == Harness.copy.unlikedNotice)
         #expect(try app.state("listenLabel") == Harness.copy.listen)
 
         try app.do("like")

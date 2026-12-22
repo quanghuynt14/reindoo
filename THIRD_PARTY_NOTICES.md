@@ -19,7 +19,7 @@ The app and the site bundle or serve only entries written for Reindoo: 9,733 Fre
 
 The entries come from the [Vietnamese Wiktionary](https://vi.wiktionary.org), with French meanings from the [French Wiktionary](https://fr.wiktionary.org), both extracted by [kaikki.org](https://kaikki.org). Wiktionary text is available under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/). A few entries are corrected or added by Reindoo. The app links each Wiktionary entry back to its page.
 
-Words are ranked by the English list of [FrequencyWords](https://github.com/hermitdave/FrequencyWords), under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/). Irregular forms come from [WordNet](https://wordnet.princeton.edu), under the [WordNet License](https://wordnet.princeton.edu/license-and-commercial-use).
+Words are ranked by the English list of [FrequencyWords](https://github.com/hermitdave/FrequencyWords), under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/). The American pronunciations come from the [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict), Copyright (C) 1993-2015 Carnegie Mellon University, under its [BSD-style license](https://github.com/cmusphinx/cmudict/blob/master/LICENSE), converted to the International Phonetic Alphabet. Irregular forms come from [WordNet](https://wordnet.princeton.edu), under the [WordNet License](https://wordnet.princeton.edu/license-and-commercial-use).
 
 ### French conjugation
 

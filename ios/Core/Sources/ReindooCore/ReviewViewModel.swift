@@ -35,6 +35,8 @@ public final class ReviewViewModel: Introspectable {
         public var directionLabel = ""
         public var openLabel = ""
         public var likeLabel = ""
+        public var likedNotice = ""
+        public var unlikedNotice = ""
         public var memoLabel = ""
         public var closeLabel = ""
         /// La carte dont la note est ouverte, par-dessus le reel.
@@ -220,6 +222,8 @@ public final class ReviewViewModel: Introspectable {
         state.filterTitle = copy.filterTitle
         state.openLabel = copy.openEntry
         state.likeLabel = copy.like
+        state.likedNotice = copy.likedNotice
+        state.unlikedNotice = copy.unlikedNotice
         state.memoLabel = copy.memo
         state.closeLabel = copy.close
         state.listenLabel = copy.listen

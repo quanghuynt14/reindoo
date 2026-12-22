@@ -49,7 +49,7 @@ final class GestureTests: XCTestCase {
 
         swipeBack(app)
         assertAlive(app, "l'app a planté au retour par glissement")
-        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["search.field"].waitForExistence(timeout: 5))
     }
 
     /// Le détail d'un mot le lit et pose le cœur.
@@ -65,6 +65,7 @@ final class GestureTests: XCTestCase {
         XCTAssertFalse(like.isSelected)
         like.tap()
         XCTAssertTrue(like.isSelected, "le cœur se pose")
+        XCTAssertTrue(app.staticTexts["like.notice"].waitForExistence(timeout: 2), "une phrase dit ce que le cœur fait")
         snap("entry-liked")
         like.tap()
         XCTAssertFalse(like.isSelected, "le cœur se retire")
@@ -72,7 +73,7 @@ final class GestureTests: XCTestCase {
 
     func testSwipingBackAfterTypingAndTappingAResult() {
         let app = launch("-fixture", "returning")
-        let field = app.searchFields.firstMatch
+        let field = app.textFields["search.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         field.typeText("allu")
@@ -93,13 +94,27 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.buttons.containing(.staticText, identifier: "venir").firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// Le champ est en bas ; toucher ailleurs baisse le clavier et le laisse.
+    func testTappingOutsideTheFieldLowersTheKeyboard() {
+        let app = launch("-fixture", "sample")
+        let field = app.textFields["search.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        XCTAssertGreaterThan(field.frame.midY, app.frame.midY, "le champ est dans la moitié basse")
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        snap("search-keyboard")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "le clavier est descendu")
+        XCTAssertTrue(field.exists)
+    }
+
     func testTheBackButtonAlsoReturns() {
         let app = launch("-fixture", "returning", "-open", "aller")
         XCTAssertTrue(app.staticTexts["aller"].waitForExistence(timeout: 15))
 
         app.navigationBars.buttons.firstMatch.tap()
         assertAlive(app, "l'app a planté au retour par le bouton")
-        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["search.field"].waitForExistence(timeout: 5))
     }
 
     func testSwipingBackTwiceThroughAStack() {

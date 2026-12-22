@@ -58,7 +58,8 @@ struct ReviewView: View {
                         presence: presence,
                         held: held,
                         hint: state.revealHint, openLabel: state.openLabel,
-                        likeLabel: state.likeLabel, listenLabel: state.listenLabel,
+                        likeLabel: state.likeLabel, likedNotice: state.likedNotice, unlikedNotice: state.unlikedNotice,
+                        listenLabel: state.listenLabel,
                         memoLabel: state.memoLabel,
                         knewLabel: state.knewLabel, forgotLabel: state.forgotLabel,
                         removeLabel: state.removeLabel, removeMessage: state.removeMessage, cancelLabel: state.cancelLabel,
@@ -419,6 +420,8 @@ private struct ReelCard: View {
     let hint: String
     let openLabel: String
     let likeLabel: String
+    let likedNotice: String
+    let unlikedNotice: String
     let listenLabel: String
     let memoLabel: String
     let knewLabel: String
@@ -443,6 +446,7 @@ private struct ReelCard: View {
     /// Le décalage de côté pendant le geste. Positif : vers la droite.
     @State private var swipe: CGFloat = 0
     @State private var heart = false
+    @State private var notice: String?
     @State private var floating = false
     @State private var confirmsRemoval = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -511,6 +515,10 @@ private struct ReelCard: View {
         .sensoryFeedback(.impact(weight: .light), trigger: pastThreshold)
         .animation(.smooth(duration: 0.5), value: card.isRevealed)
         .sensoryFeedback(.impact(weight: .medium), trigger: card.isLiked)
+        .onChange(of: card.isLiked) { _, liked in
+            if isCurrent { notice = liked ? likedNotice : unlikedNotice }
+        }
+        .likeNotice($notice)
         .onAppear {
             floating = true
             #if DEBUG

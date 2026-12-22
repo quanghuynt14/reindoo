@@ -76,6 +76,7 @@ public struct Copy: Equatable, Sendable {
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
+    public var clearField: String { pick("Clear", "Effacer", "Xoá") }
     public var recents: String { pick("Recent", "Récents", "Gần đây") }
     public var searchEmpty: String {
         pick(
@@ -298,7 +299,17 @@ public struct Copy: Equatable, Sendable {
     public func streak(_ count: Int) -> String {
         pick("\(count) words in a row", "\(count) mots d'affilée", "\(count) từ liên tiếp")
     }
-    public var like: String { pick("Like", "Aimer", "Thích") }
+    /// Le cœur. Il ne range pas le mot dans une liste : il le fait revenir
+    /// deux fois par tour dans le reel. Le bouton et sa phrase le disent.
+    public var like: String { pick("Review more often", "Revoir plus souvent", "Ôn nhiều hơn") }
+    public var likedNotice: String {
+        pick("You will see this word twice as often in Reels.",
+             "Ce mot reviendra deux fois plus souvent dans \(tabReview).",
+             "Từ này sẽ quay lại nhiều gấp đôi trong Lướt ôn.")
+    }
+    public var unlikedNotice: String {
+        pick("Back to the normal pace.", "Ce mot revient au rythme normal.", "Từ này trở lại nhịp ôn bình thường.")
+    }
     /// Retirer un mot du reel pour de bon : il quitte aussi l'historique.
     public var removeWord: String { pick("Remove", "Retirer", "Bỏ từ") }
     public func removeTitle(_ word: String) -> String {
