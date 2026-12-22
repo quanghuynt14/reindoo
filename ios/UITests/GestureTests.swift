@@ -64,6 +64,10 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(like.waitForExistence(timeout: 5))
         XCTAssertFalse(like.isSelected)
         like.tap()
+        snap("like-0")
+        print("LIKE-DEBUG notice any:", app.descendants(matching: .any)["like.notice"].exists, "text:", app.staticTexts["like.notice"].exists)
+        for line in app.debugDescription.split(separator: "\n") where line.contains("like.notice") || line.contains("Reels") { print("LIKE-DEBUG", line) }
+        snap("like-1")
         XCTAssertTrue(like.isSelected, "le cœur se pose")
         XCTAssertTrue(app.staticTexts["like.notice"].waitForExistence(timeout: 2), "une phrase dit ce que le cœur fait")
         snap("entry-liked")

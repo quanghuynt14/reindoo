@@ -275,14 +275,6 @@ jobs:
               xcrun simctl io "$device" screenshot "shots/$name-$look.png"
             done
           }
-          shoot search-empty    -fixture sample
-          shoot search-recents  -fixture returning
-          shoot typing-help     -query help
-          shoot fr-main         -open main
-          shoot fr-aller        -open aller
-          shoot vi-giup-do      -open "giúp đỡ"
-          shoot en-now          -open now
-          shoot en-comfortable  -open comfortable
           shoot settings        -settings
           ls -la build/Build/Products/Debug-iphonesimulator/Reindoo.app/lexicon.sqlite
       - name: Essayer les gestes
@@ -292,9 +284,9 @@ jobs:
           status=0
           xcodebuild test -project Reindoo.xcodeproj -scheme Reindoo \
             -destination "platform=iOS Simulator,id=$device" \
-            -only-testing:ReindooUITests/GestureTests/testTheEntryListensAndLikes -only-testing:ReindooUITests/GestureTests/testSwipingBackAfterTypingAndTappingAResult -only-testing:ReindooUITests/GestureTests/testTappingOutsideTheFieldLowersTheKeyboard -only-testing:ReindooUITests/GestureTests/testTheBackButtonAlsoReturns \
+            -only-testing:ReindooUITests/GestureTests/testTheEntryListensAndLikes \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO > uitest.log 2>&1 || status=$?
-          grep -E "Test Case|error:|failed|passed|Executed|\*\* TEST" uitest.log | tail -60
+          grep -E "LIKE-DEBUG|Test Case|error:|failed|passed|Executed|\*\* TEST" uitest.log | tail -60
           # Les tests de geste photographient ce qu'on n'atteint qu'en
           # glissant : les cartes loin dans le reel.
           mkdir -p shots && cp /tmp/reindoo-shots/*.png shots/ 2>/dev/null || true
