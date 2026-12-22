@@ -16,7 +16,9 @@ Look up a word, even a conjugated one, and get its Vietnamese meaning, examples 
 
 ## The dictionary
 
-The entries come from the Vietnamese Wiktionary. A separate project, [dictionnaire](https://github.com/quanghuynt14/dictionnaire), compiles them. The iOS build pins one of its commits and turns its output into the SQLite file the app ships.
+The French–Vietnamese and Vietnamese–French entries are written for Reindoo with Claude, about 10,000 words each way. The English–Vietnamese entries come from Wiktionary.
+
+A separate project, [dictionnaire](https://github.com/quanghuynt14/dictionnaire), holds and compiles them. The iOS build takes the latest commit of its `main` branch and turns its output into the SQLite file the app ships. The web app has French and English to Vietnamese only.
 
 ## Run it
 
@@ -46,4 +48,4 @@ pnpm dev
 
 ## License
 
-Reindoo is released under the [MIT License](LICENSE). The dictionary data is not ours to relicense: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Reindoo is released under the [MIT License](LICENSE). The dictionary data has its own sources and licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -4,23 +4,25 @@ The MIT License in this repository covers Reindoo's own code. It does not cover 
 
 ## Dictionary data
 
-The dictionary entries come from the [Vietnamese Wiktionary](https://vi.wiktionary.org), compiled by [dictionnaire](https://github.com/quanghuynt14/dictionnaire). Wiktionary text is available under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/).
+The data is compiled by [dictionnaire](https://github.com/quanghuynt14/dictionnaire). This repository stores none of it beyond a few sample entries used by tests, some of them from earlier versions built on Wiktionary. The iOS build downloads the compiled data and bundles it in the app.
 
-No dictionary data is stored in this repository beyond a few sample entries used by tests. The iOS build downloads the compiled data and bundles it in the app, and the app links each entry back to its Wiktionary page.
+### French–Vietnamese and Vietnamese–French
+
+The app and the site bundle or serve only entries written for Reindoo: 9,733 French–Vietnamese and, in the app, 9,364 Vietnamese–French. Claude wrote them, and every example sentence. Nothing in them is taken from Wiktionary. Aligned subtitles and sentence pairs from [OPUS](https://opus.nlpl.eu) ([OpenSubtitles](https://www.opensubtitles.org) and [Tatoeba](https://tatoeba.org)) served as evidence of usage; none of their text is published.
+
+- The French pronunciations, word frequencies and part of the inflected forms are derived from [Lexique 3.83](http://www.lexique.org) by Boris New and Christophe Pallier, under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/). Changes: its phonetic codes are converted to the International Phonetic Alphabet, and some pronunciations are corrected.
+- The conjugated forms that lead to a French verb come from [Verbiste](https://github.com/bretttolbert/verbecc) by Pierre Sarrazin, under the [GNU General Public License](https://www.gnu.org/licenses/gpl-2.0.html).
+- The Vietnamese words are ranked by their frequency in the OpenSubtitles corpus of OPUS: P. Lison and J. Tiedemann, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*, LREC 2016.
+
+### English–Vietnamese
+
+The entries come from the [Vietnamese Wiktionary](https://vi.wiktionary.org), with French meanings from the [French Wiktionary](https://fr.wiktionary.org), both extracted by [kaikki.org](https://kaikki.org). Wiktionary text is available under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/). A few entries are corrected or added by Reindoo. The app links each Wiktionary entry back to its page.
+
+Words are ranked by the English list of [FrequencyWords](https://github.com/hermitdave/FrequencyWords), under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/). Irregular forms come from [WordNet](https://wordnet.princeton.edu), under the [WordNet License](https://wordnet.princeton.edu/license-and-commercial-use).
 
 ### French conjugation
 
 The conjugation tables and the reverse lookup (from a conjugated form to its verb and tense) come from `data/verbs.json` in [conjugaison](https://github.com/quanghuynt14/conjugaison). It derives from [Verbiste](https://github.com/bretttolbert/verbecc) by Pierre Sarrazin, under the [GNU General Public License](https://www.gnu.org/licenses/gpl-2.0.html), for the forms, and from [Lexique 3.83](http://www.lexique.org) by Boris New and Christophe Pallier, under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/), for the choice of the 2,004 most frequent verbs. The iOS build downloads the file and bundles it in the app; this repository keeps nine of its verbs as test samples.
-
-### Reindoo entries (Việt–Pháp)
-
-For the 1,000 most frequent Vietnamese words, the app shows an entry written for Reindoo above the Wiktionary senses. Claude Opus drafted these entries from the French and English Wiktionaries and from real sentence pairs. Of their 4,922 examples, 2,450 are real sentences, quoted whole or shortened, from the French–Vietnamese parallel corpora of [OPUS](https://opus.nlpl.eu):
-
-- [OpenSubtitles](https://www.opensubtitles.org) (1,408 examples): subtitles contributed by users of opensubtitles.org, from P. Lison and J. Tiedemann, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*, LREC 2016. OPUS redistributes them without a license of its own.
-- [TED Talks](https://www.ted.com) (1,038 examples), from the NeuLab-TedTalks and TED2020 corpora: transcripts and volunteer translations under the [Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 License](https://creativecommons.org/licenses/by-nc-nd/4.0/).
-- [Tatoeba](https://tatoeba.org) (4 examples), under the [Creative Commons Attribution 2.0 France License](https://creativecommons.org/licenses/by/2.0/fr/).
-
-The data lives in [dictionnaire](https://github.com/quanghuynt14/dictionnaire) (`data/reindoo-vi.jsonl`).
 
 ### Reindoo Hán Việt
 
