@@ -83,6 +83,8 @@ struct DialogueTests {
         #expect(try app.state("phrase.text") == phrase.fr)
         #expect(try app.state("phrase.english") == phrase.en.joined(separator: ", "))
         #expect(try app.state("phrase.example") == phrase.example.fr)
+        try app.do("appear")
+        #expect(try app.state("phrase.text") == phrase.fr, "l'écran qui paraît ne referme rien")
         try app.do("closePhrase")
         #expect(try app.state("phrase", as: [String: Any].self) == nil)
         #expect(try bubbles(app).count == 1)
