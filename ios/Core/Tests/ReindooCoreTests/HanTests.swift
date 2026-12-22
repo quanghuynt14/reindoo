@@ -31,7 +31,7 @@ import Testing
         #expect((try app.state("meaningLanguages", as: [[String: Any]].self))?.compactMap { $0["language"] as? String }
                 == ["vietnamese", "french", "english"])
         #expect(app.app.languages == [.french, .english, .vietnamese])
-        #expect(app.app.state.tabs.map(\.tab) == [.search, .review, .talk, .history])
+        #expect(app.app.state.tabs.map(\.tab) == [.search, .review, .dialogue, .talk, .history])
     }
 
     @Test func reindooNeverOffersChineseEvenFromAnOldSetting() throws {

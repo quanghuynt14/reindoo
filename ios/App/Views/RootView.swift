@@ -20,6 +20,12 @@ struct RootView: View {
             Tab(label(.review), systemImage: "rectangle.stack", value: AppModel.Tab.review) {
                 stack(.review) { ReviewView(model: app.review) }
             }
+            // À l'essai : une conversation, tout de suite, qu'on fait défiler.
+            if app.edition.tabs.contains(.dialogue) {
+                Tab(label(.dialogue), systemImage: "bubble.left.and.bubble.right", value: AppModel.Tab.dialogue) {
+                    stack(.dialogue) { DialogueView(model: app.dialogue) }
+                }
+            }
             // Parler se dessine à la main, comme tout ce qu'il y a dans l'onglet.
             // L'édition Hán ne l'a pas : ses histoires sont en français.
             if app.edition.tabs.contains(.talk) {

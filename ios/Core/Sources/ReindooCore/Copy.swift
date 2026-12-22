@@ -58,6 +58,17 @@ public struct Copy: Equatable, Sendable {
     public var tabReview: String { pick("Reels", "Reels", "Lướt ôn") }
     public var tabHistory: String { pick("History", "Historique", "Lịch sử") }
     public var tabTalk: String { pick("Talk", "Parler", "Giao tiếp") }
+    public var tabDialogue: String { pick("Stories", "Dialogues", "Trò chuyện") }
+
+    // MARK: Trò chuyện
+
+    public var dialogueHint: String { pick("Swipe up", "Glissez vers le haut", "Vuốt lên") }
+    public var dialogueNextStory: String { pick("Swipe up for the next story", "Glissez pour l'histoire suivante", "Vuốt lên để sang truyện tiếp") }
+    public var dialogueSkip: String { pick("Skip this story", "Passer cette histoire", "Bỏ qua truyện này") }
+    public var dialogueRecap: String { pick("What you just heard", "Ce que vous venez d'entendre", "Các cụm bạn vừa gặp") }
+    public var dialogueExample: String { pick("Example", "Exemple", "Ví dụ") }
+    public var dialogueShowGloss: String { pick("Show the translation", "Montrer la traduction", "Hiện bản dịch") }
+    public var dialogueHideGloss: String { pick("Hide the translation", "Cacher la traduction", "Ẩn bản dịch") }
 
     // MARK: Chercher
 

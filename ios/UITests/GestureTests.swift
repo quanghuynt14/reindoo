@@ -109,6 +109,29 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(field.exists)
     }
 
+    /// L'onglet des conversations : vers le haut on avance, à gauche on passe.
+    func testTheStoriesMoveUnderTheFinger() {
+        let app = launch("-fixture", "sample", "-tab", "dialogue")
+        let first = app.staticTexts["C'est ma lampe, ça"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15), "l'onglet s'ouvre sur une histoire")
+        snap("dialogue-1")
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Dix minutes'")).firstMatch.waitForExistence(timeout: 3), "la réplique suivante arrive")
+        app.swipeUp()
+        snap("dialogue-3")
+        app.swipeLeft()
+        XCTAssertTrue(app.staticTexts["Cinq minutes"].waitForExistence(timeout: 3), "à gauche, l'histoire suivante")
+        XCTAssertFalse(first.exists)
+        snap("dialogue-skip")
+        for _ in 0..<10 { app.swipeUp() }
+        let recap = app.buttons["dialogue.recap.0"]
+        XCTAssertTrue(recap.waitForExistence(timeout: 3), "après la dernière réplique, les tournures")
+        snap("dialogue-recap")
+        recap.tap()
+        XCTAssertTrue(app.staticTexts["VI"].waitForExistence(timeout: 3), "une tournure s'ouvre")
+        snap("dialogue-phrase")
+    }
+
     func testTheBackButtonAlsoReturns() {
         let app = launch("-fixture", "returning", "-open", "aller")
         XCTAssertTrue(app.staticTexts["aller"].waitForExistence(timeout: 15))

@@ -31,7 +31,7 @@ public enum Edition: String, Codable, Sendable, CaseIterable {
     /// ne l'a pas.
     public var tabs: [AppModel.Tab] {
         switch self {
-        case .reindoo: [.search, .review, .talk, .history]
+        case .reindoo: [.search, .review, .dialogue, .talk, .history]
         case .han: [.search, .review, .history]
         }
     }

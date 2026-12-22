@@ -6,7 +6,7 @@ import Observation
 @MainActor
 @Observable
 public final class AppModel: Introspectable {
-    public enum Tab: String, Codable, Sendable, CaseIterable { case search, review, talk, history }
+    public enum Tab: String, Codable, Sendable, CaseIterable { case search, review, dialogue, talk, history }
 
     public struct State: Codable, Equatable, Sendable {
         public var tab: Tab = .search
@@ -31,12 +31,13 @@ public final class AppModel: Introspectable {
     }
 
     public private(set) var state = State()
-    public private(set) var stacks: [Tab: [EntryViewModel]] = [.search: [], .review: [], .talk: [], .history: []]
+    public private(set) var stacks: [Tab: [EntryViewModel]] = [.search: [], .review: [], .dialogue: [], .talk: [], .history: []]
 
     @ObservationIgnored public private(set) var search: SearchViewModel!
     @ObservationIgnored public private(set) var review: ReviewViewModel!
     @ObservationIgnored public private(set) var history: HistoryViewModel!
     @ObservationIgnored public private(set) var talk: TalkViewModel!
+    @ObservationIgnored public private(set) var dialogue: DialogueViewModel!
 
     private let lexicon: Lexicon
     public let user: UserStore
@@ -87,6 +88,7 @@ public final class AppModel: Introspectable {
                 open: { word, _ in self?.talk.send(.lookUp(word)) }
             )
         }
+        dialogue = DialogueViewModel(user: user, copy: copy)
         history = HistoryViewModel(lexicon: lexicon, user: user, copy: copy, edition: edition, open: revisits) { [weak self] in self?.countPending() }
         refresh()
     }
@@ -144,6 +146,7 @@ public final class AppModel: Introspectable {
             case .search: search.send(.appear)
             case .review: review.send(.appear)
             case .talk: talk.send(.appear)
+            case .dialogue: dialogue.send(.appear)
             case .history: history.send(.appear)
             }
         }
@@ -154,6 +157,7 @@ public final class AppModel: Introspectable {
         case .search: copy.tabSearch
         case .review: copy.tabReview
         case .talk: copy.tabTalk
+        case .dialogue: copy.tabDialogue
         case .history: copy.tabHistory
         }
     }
@@ -176,6 +180,7 @@ public final class AppModel: Introspectable {
         case .search: return search
         case .review: return review
         case .talk: return talk
+        case .dialogue: return dialogue
         case .history: return history
         }
     }
