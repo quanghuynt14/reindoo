@@ -9,8 +9,8 @@ import Foundation
 public final class Lexicon {
     private let database: Database
 
-    /// 3 : les verbes de `conjugaison`, et l'index de leurs formes.
-    public static let schemaVersion = 3
+    /// 4 : la fréquence des formes, et le total de chaque langue.
+    public static let schemaVersion = 4
 
     public init(path: String) throws {
         database = try Database(path: path, readOnly: true)
@@ -176,11 +176,81 @@ public final class Lexicon {
     /// La langue où ouvrir ce qui est tapé, sans langue choisie : la
     /// première où le mot, ou une de ses formes, se trouve. Les langues des
     /// complétions passent d'abord, dans leur ordre.
+    ///
+    /// Une vedette cachait ainsi la forme d'une autre langue : « cet » ouvrait
+    /// « CET », l'heure d'Europe centrale. La forme l'emporte quand elle est
+    /// plus courante chez elle que la vedette ne l'est chez elle. Entre deux
+    /// vedettes, l'ordre du réglage décide toujours.
     public func bestLanguage(for query: String, in languages: [Language] = Language.allCases) throws -> Language? {
         let order = try completionsEverywhere(for: query, in: languages).map(\.language)
         var seen = Set<Language>()
+        var first: Language?
         for language in order + languages where seen.insert(language).inserted {
-            if case .found = try lookUp(query, in: language) { return language }
+            if case .found = try lookUp(query, in: language) {
+                first = language
+                break
+            }
+        }
+        guard let first else { return nil }
+        var best = (language: first, share: try share(ofTyped: query, in: first))
+        for language in languages where language != first {
+            guard try knows(query, in: language), try !isHeadword(query, in: language), let weight = try share(ofForm: query, in: language) else { continue }
+            if weight > best.share { best = (language, weight) }
+        }
+        return best.language
+    }
+
+    /// Vrai si le mot, tel qu'il est tapé, est une vedette ou une forme de
+    /// cette langue. Les majuscules se pardonnent, les accents non : « chất »
+    /// n'est pas « chat ».
+    public func knows(_ query: String, in language: Language) throws -> Bool {
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return false }
+        if try isHeadword(typed, in: language) { return true }
+        // L'index vietnamien connaît aussi les mots sans leurs accents.
+        if language.isOftenTypedBare, Text.isBare(typed) { return false }
+        return try !lemmas(forForm: typed, in: language).isEmpty
+    }
+
+    private func isHeadword(_ query: String, in language: Language) throws -> Bool {
+        try !headwordRanks(query, in: language).isEmpty
+    }
+
+    /// Les vedettes qui s'écrivent comme la saisie, aux majuscules près.
+    private func headwordRanks(_ query: String, in language: Language) throws -> [Double] {
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try database.query(
+            "SELECT word, rank FROM entry WHERE language = ? AND folded = ?",
+            [.int(language.code), .text(Text.fold(typed))]
+        ) { ($0.text(0), $0.real(1)) }.filter { $0.0.lowercased() == typed.lowercased() }.map(\.1)
+    }
+
+    /// La part du mot dans les textes de sa langue. Les fréquences viennent
+    /// de corpus de tailles différentes ; leurs parts, elles, se comparent.
+    private func share(_ rank: Double, in language: Language) throws -> Double {
+        let total = try database.query(
+            "SELECT value FROM meta WHERE key = ?", [.text(LexiconBuilder.totalKey(language))]
+        ) { $0.text(0) }.first.flatMap(Double.init) ?? 0
+        return total > 0 ? rank / total : 0
+    }
+
+    /// Ce que pèse la saisie là où elle s'ouvrirait : la vedette écrite ainsi,
+    /// sinon la forme, sinon celle que `lookUp` a trouvée sans les accents.
+    private func share(ofTyped query: String, in language: Language) throws -> Double {
+        if let rank = try headwordRanks(query, in: language).max() { return try share(rank, in: language) }
+        if let weight = try share(ofForm: query, in: language) { return weight }
+        guard case .found(let entry, _, _) = try lookUp(query, in: language) else { return 0 }
+        return try share(try headwordRanks(entry.word, in: language).max() ?? 0, in: language)
+    }
+
+    /// nil si ce n'est pas une forme, ou si le lexique ignore sa fréquence.
+    private func share(ofForm query: String, in language: Language) throws -> Double? {
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        for form in [typed, typed.lowercased()] {
+            let rank = try database.query(
+                "SELECT rank FROM form WHERE language = ? AND form = ?", [.int(language.code), .text(form)]
+            ) { $0.real(0) }.first
+            if let rank { return rank > 0 ? try share(rank, in: language) : nil }
         }
         return nil
     }
@@ -351,6 +421,10 @@ public enum LexiconBuilder {
         public var skipped = 0
     }
 
+    /// La somme des fréquences d'une langue, dans `meta`. Comptée ici : sur
+    /// le téléphone, il faudrait lire toute la table.
+    static func totalKey(_ language: Language) -> String { "total-\(language.rawValue)" }
+
     /// Une ligne du NDJSON. Tout ce qui relie ses noms de champs à ceux de
     /// l'app est ici, et nulle part ailleurs.
     ///
@@ -441,6 +515,8 @@ public enum LexiconBuilder {
               language INTEGER NOT NULL,
               form     TEXT NOT NULL,
               lemmas   TEXT NOT NULL,
+              -- 0 : le NDJSON ne la dit pas.
+              rank     REAL NOT NULL DEFAULT 0,
               PRIMARY KEY (language, form)
             ) WITHOUT ROWID;
             -- Le français seul : un verbe, son corps tel que verbs.json l'écrit.
@@ -507,8 +583,8 @@ public enum LexiconBuilder {
                         // Séparés par une tabulation : aucun mot n'en contient.
                         let body = lemmas.joined(separator: "\t")
                         try database.run(
-                            "INSERT OR REPLACE INTO form (language, form, lemmas) VALUES (?, ?, ?)",
-                            [.int(language.code), .text(form), .text(body)]
+                            "INSERT OR REPLACE INTO form (language, form, lemmas, rank) VALUES (?, ?, ?, ?)",
+                            [.int(language.code), .text(form), .text(body), .real(line.rank ?? 0)]
                         )
                         report.forms += 1
                         if language.isTypedByReading {
@@ -533,6 +609,10 @@ public enum LexiconBuilder {
         }
 
         try database.execute("CREATE INDEX entry_folded ON entry (language, folded, rank DESC);")
+        for language in Language.allCases {
+            let total = try database.query("SELECT sum(rank) FROM entry WHERE language = ?", [.int(language.code)]) { $0.real(0) }.first ?? 0
+            try database.run("INSERT INTO meta (key, value) VALUES (?, ?)", [.text(totalKey(language)), .text(String(total))])
+        }
         try database.run("INSERT INTO meta (key, value) VALUES ('schema', ?)", [.text(String(Lexicon.schemaVersion))])
         try database.execute("VACUUM;")
         return report

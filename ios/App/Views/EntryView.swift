@@ -137,6 +137,27 @@ struct EntryView: View {
             }
         }
 
+        // Le même mot dans une autre langue : une ligne, au-dessus des sens.
+        ForEach(state.elsewhere, id: \.language) { other in
+            Button { model.send(.openElsewhere(other.language)) } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(other.title)
+                        .foregroundStyle(.secondary)
+                    Text(other.word)
+                        .fontWeight(.semibold)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote)
+                        .foregroundStyle(.tertiary)
+                }
+                .font(.subheadline)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("entry.elsewhere")
+        }
+
         // Une catégorie, une carte : les sens s'y suivent, numérotés, sous un
         // trait fin. Le titre de langue et la catégorie restent sur le fond.
         ForEach(state.senseGroups, id: \.id) { group in

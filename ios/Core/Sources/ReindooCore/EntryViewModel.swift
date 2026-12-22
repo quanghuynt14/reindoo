@@ -254,6 +254,14 @@ public final class EntryViewModel: Introspectable, Identifiable {
             layout()
             state.derived = entry.derived
             state.wiki = entry.wiki
+            // « cet » ouvre « ce » ; l'anglais « CET » reste à un geste. Rien
+            // des langues décochées, ni de ce qui ne s'écrit pas pareil.
+            typed = query
+            let searched = LanguageChoice.search(user, languages).chosen
+            state.elsewhere = searched.filter { $0 != language }.compactMap { other in
+                guard (try? lexicon.knows(query, in: other)) == true else { return nil }
+                return Self.elsewhere(query, in: other, lexicon: lexicon, copy: copy)
+            }
             state.memo = MemoState(entry.memo, word: entry.word, copy: copy)
             state.isLiked = (try? user.liked().contains(WordKey(language, entry.word))) ?? false
             // Chercher un mot, c'est aussi s'en souvenir — comme sur le site.
@@ -264,16 +272,19 @@ public final class EntryViewModel: Introspectable, Identifiable {
             self.typed = typed
             state.suggestions = suggestions
             // « went » tapé côté français : on ne l'invente pas, on dit où il est.
-            state.elsewhere = languages.filter { $0 != language }.compactMap { other in
-                guard !typed.isEmpty, case .found(let entry, _, _)? = try? lexicon.lookUp(typed, in: other) else { return nil }
-                return Elsewhere(language: other, title: copy.foundElsewhere(other), word: entry.word, translated: entry.translated)
-            }
+            state.elsewhere = languages.filter { $0 != language }.compactMap { Self.elsewhere(typed, in: $0, lexicon: lexicon, copy: copy) }
             if !suggestions.isEmpty {
                 state.hint = copy.notFoundHint
             } else if state.elsewhere.isEmpty {
                 state.hint = copy.notFoundNoHint
             }
         }
+    }
+
+    /// Ce que la saisie donne dans une autre langue.
+    private static func elsewhere(_ typed: String, in other: Language, lexicon: Lexicon, copy: Copy) -> Elsewhere? {
+        guard !typed.isEmpty, case .found(let entry, _, _)? = try? lexicon.lookUp(typed, in: other) else { return nil }
+        return Elsewhere(language: other, title: copy.foundElsewhere(other), word: entry.word, translated: entry.translated)
     }
 
     /// Les sens et la tête, selon les langues montrées.
