@@ -47,7 +47,17 @@ public final class Lexicon {
             }
         }
 
-        if let direct = try entry(matching: typed, in: language) {
+        let direct = try entry(matching: typed, in: language)
+        // « la » est une forme de « le » ; « là » s'écrit autrement. Une forme
+        // écrite comme la saisie passe avant une vedette aux accents près, qui
+        // reste proposée à côté.
+        if let direct, direct.word.lowercased() != typed.lowercased(), !language.isTypedByReading,
+           let best = try self.entries(lemmas, in: language).first {
+            let others = unique(lemmas + [direct.word], except: best.word)
+            return .found(best, matchedForm: typed, alsoFrom: others)
+        }
+
+        if let direct {
             return .found(direct, matchedForm: nil, alsoFrom: lemmas.filter { $0 != direct.word })
         }
 

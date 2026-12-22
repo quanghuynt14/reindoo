@@ -17,6 +17,8 @@ import Testing
 
     private static let lines = [
         word("ce", "french", "này", 900),
+        word("là", "french", "đó", 300),
+        form("la", of: "ce", "french", #","rank":400"#),
         word("chat", "french", "mèo", 99),
         word("lover", "french", "cuộn", 1),
         form("cet", of: "ce", "french", #","rank":500"#),
@@ -73,6 +75,13 @@ import Testing
         let entry = try search("love", in: session())
         #expect(entry["language"] as? String == "english")
         #expect(others(entry) == ["french:lover"])
+    }
+
+    @Test func aFormWrittenAsTypedComesBeforeAnAccentedHeadword() throws {
+        let entry = try search("la", in: session())
+        #expect(entry["word"] as? String == "ce")
+        #expect(entry["matchedNote"] as? String == Harness.copy.matchedForm("la", "ce"))
+        #expect(entry["alsoFrom"] as? [String] == ["là"], "l'autre reste à un geste")
     }
 
     @Test func aFormOfUnknownFrequencyNeverTakesOver() throws {
