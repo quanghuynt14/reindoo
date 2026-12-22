@@ -52,9 +52,13 @@ async function main() {
     process.exit(1);
   }
   // Par défaut on réécrit tout, ce qui réattribue les `_id` — donc casse les
-  // renvois de l'historique et des favoris. `--keep-ids` met à jour en place :
+  // renvois de l'historique et des favoris. `--keep-ids` remplace en place :
   // beaucoup plus lent, mais l'historique survit. Le balayage final par
   // buildId est le même dans les deux cas.
+  //
+  // Remplacer, pas `$set` : un `$set` laisse les champs que le nouveau lexique
+  // n'a plus. Un lien vers le Wiktionnaire serait resté sous une entrée écrite
+  // par nous. `replaceOne` garde l'`_id` et rien d'autre.
   const keepIds = flags.includes('--keep-ids');
   const buildId = `${new Date().toISOString()}-${randomUUID().slice(0, 8)}`;
 
@@ -121,7 +125,7 @@ async function main() {
 
     const op: AnyBulkWriteOperation = keepIds
       ? {
-          updateOne: {
+          replaceOne: {
             filter: name === 'dictionary'
               ? {
                   word: doc['word'],
@@ -129,7 +133,7 @@ async function main() {
                   targetLanguage: doc['targetLanguage'],
                 }
               : { form: doc['form'], sourceLanguage: doc['sourceLanguage'] },
-            update: { $set: doc },
+            replacement: doc,
             upsert: true,
           },
         }
