@@ -254,7 +254,6 @@ jobs:
       # Provisoire : les captures et les gestes prennent vingt-cinq minutes.
       # On construit seulement. Retirer `if: false` pour les retrouver.
       - name: Capturer les écrans
-        if: false
         working-directory: ios
         run: |
           set -euo pipefail
@@ -278,53 +277,22 @@ jobs:
           }
           shoot search-empty    -fixture sample
           shoot search-recents  -fixture returning
-          shoot search-typing   -fixture sample -query all
-          shoot entry-found     -fixture returning -open allions
-          shoot entry-missing   -fixture sample -open alller
-          shoot entry-elsewhere -fixture sample -open goes
-          shoot entry-memo      -fixture returning -open élève -do showMemo
-          shoot entry-root      -fixture returning -open went
-          shoot reel-entry      -fixture returning -tab review -do open
-          shoot entry-formons   -fixture returning -open formons
-          shoot entry-forme     -fixture returning -open forme
-          shoot reel-word       -fixture returning -tab review
-          shoot reel-meaning-first -fixture returning -tab review -do flipDirection -revealAfter 60
-          shoot review-empty    -fixture sample -tab review
-          shoot history         -fixture returning -tab history
-          shoot history-empty   -fixture sample -tab history
-          # Les deux autres langues de l'interface, en clair seulement.
-          looks="light"
-          for ui in en fr; do
-            shoot $ui-search   -fixture returning
-            shoot $ui-missing  -fixture sample -open alller
-            shoot $ui-review   -fixture returning -tab review -do reveal
-            shoot $ui-history  -fixture returning -tab history
-          done
-          ui=vi
-          # Chaque décor du reel, une fois : ils ne suivent pas l'apparence.
-          looks="light"
-          for scene in aurora-snow aurora snow-pines honu-lagoon koi-mosaic halftone-dawn halftone-dusk \
-            plotter-tide plotter-tide-night dither-dunes dither-dunes-night paper-garden paper-garden-kraft \
-            night-reef braille-stars teletext-clouds vector-range departure-board blueprint deep-water ember; do
-            shoot scene-$scene -fixture returning -tab review -scene $scene -do reveal
-          done
-          looks="light dark"
-          # Le vrai lexique, sans fixture. L'historique s'y accumule d'un
-          # lancement à l'autre : la révision vient en dernier.
-          shoot real-typing    -query mang
-          shoot real-entry     -open allions
-          shoot real-long      -open prendre
-          shoot real-english   -open went
-          shoot real-review    -tab review -do reveal
+          shoot typing-help     -query help
+          shoot fr-main         -open main
+          shoot fr-aller        -open aller
+          shoot vi-giup-do      -open "giúp đỡ"
+          shoot en-now          -open now
+          shoot en-comfortable  -open comfortable
+          shoot settings        -settings
           ls -la build/Build/Products/Debug-iphonesimulator/Reindoo.app/lexicon.sqlite
       - name: Essayer les gestes
-        if: false
         working-directory: ios
         run: |
           device=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in d for x in d[k] if x['state']=='Booted'))")
           status=0
           xcodebuild test -project Reindoo.xcodeproj -scheme Reindoo \
             -destination "platform=iOS Simulator,id=$device" \
+            -only-testing:ReindooUITests/GestureTests/testTheEntryListensAndLikes -only-testing:ReindooUITests/GestureTests/testSwipingBackAfterTypingAndTappingAResult -only-testing:ReindooUITests/GestureTests/testTappingOutsideTheFieldLowersTheKeyboard -only-testing:ReindooUITests/GestureTests/testTheBackButtonAlsoReturns \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO > uitest.log 2>&1 || status=$?
           grep -E "Test Case|error:|failed|passed|Executed|\*\* TEST" uitest.log | tail -60
           # Les tests de geste photographient ce qu'on n'atteint qu'en
@@ -349,7 +317,7 @@ jobs:
           PY
           exit $status
       - uses: actions/upload-artifact@v4
-        if: false
+        if: always()
         with:
           name: screenshots
           path: ios/shots
