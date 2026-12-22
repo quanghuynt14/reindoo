@@ -128,7 +128,7 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(recap.waitForExistence(timeout: 3), "après la dernière réplique, les tournures")
         snap("dialogue-recap")
         recap.tap()
-        XCTAssertTrue(app.staticTexts["VI"].waitForExistence(timeout: 3), "une tournure s'ouvre")
+        XCTAssertTrue(app.staticTexts["Le plombier nous a encore posé un lapin ce matin."].waitForExistence(timeout: 3), "une tournure s'ouvre")
         snap("dialogue-phrase")
     }
 
