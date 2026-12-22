@@ -118,6 +118,8 @@ final class GestureTests: XCTestCase {
         app.swipeUp()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Dix minutes'")).firstMatch.waitForExistence(timeout: 3), "la réplique suivante arrive")
         app.swipeUp()
+        snap("dialogue-3-moving")
+        sleep(1)
         snap("dialogue-3")
         app.swipeLeft()
         XCTAssertTrue(app.staticTexts["Cinq minutes"].waitForExistence(timeout: 3), "à gauche, l'histoire suivante")
