@@ -397,27 +397,20 @@ jobs:
           shoot() { name=$1; shift; run "$@"; xcrun simctl io "$device" screenshot "store/$dir/$name.png"; }
           dir=vi; ui=vi; locale=vi_VN; mkdir -p store/vi
           xcrun simctl install "$device" "$app"
-          for word in dépaysement maison heureux prendre parapluie manquer; do run -open "$word"; done
-          shoot reel-guess    -tab review -scene aurora-snow -revealAfter 60
-          shoot reel-aurora   -tab review -scene aurora-snow -do reveal
-          shoot reel-pines    -tab review -scene snow-pines -do reveal
-          shoot reel-garden   -tab review -scene paper-garden -do reveal
+          for word in maison heureux parapluie journey happy; do run -open "$word"; done
           shoot history       -tab history
-          shoot entry-manquer -open manquer
-          shoot entry-allions -open allions
-          shoot entry-chez    -open chez
-          shoot entry-maison  -open maison
-          shoot entry-nho     -language vietnamese -open "nhớ"
-          shoot search-ecole  -language french -query ecole
-          shoot search-boul   -language french -query boul
-          shoot story-0       -tab dialogue
-          shoot story-2       -tab dialogue -do advance,advance
-          shoot story-5       -tab dialogue -do advance,advance,advance,advance,advance
-          shoot story-list    -tab dialogue -do advance,advance,openList
-          shoot story-phrase  -tab dialogue -do openPhrase -doInput '{"id":0}'
-          shoot story-next    -tab dialogue -do skip,advance,advance,advance
-          shoot story-third   -tab dialogue -do skip,skip,advance,advance,advance
-          shoot story-fourth  -tab dialogue -do skip,skip,skip,advance,advance,advance
+          shoot both-table    -query table
+          shoot both-restau   -query restaurant
+          shoot both-import   -query important
+          shoot both-animal   -query animal
+          shoot en-went       -open went
+          shoot en-children   -open children
+          shoot en-journey    -open journey
+          shoot en-happy      -open happy
+          shoot en-weather    -open weather
+          shoot en-friend     -open friend
+          shoot reel-en       -tab review -scene paper-garden -do reveal
+          shoot reel-en-pines -tab review -scene snow-pines -do reveal
           sips -g pixelWidth -g pixelHeight store/vi/history.png
       - uses: actions/upload-artifact@v4
         with:
