@@ -6,7 +6,7 @@ import Observation
 @MainActor
 @Observable
 public final class AppModel: Introspectable {
-    public enum Tab: String, Codable, Sendable, CaseIterable { case search, review, dialogue, talk, history }
+    public enum Tab: String, Codable, Sendable, CaseIterable { case search, review, dialogue, history }
 
     public struct State: Codable, Equatable, Sendable {
         public var tab: Tab = .search
@@ -31,12 +31,11 @@ public final class AppModel: Introspectable {
     }
 
     public private(set) var state = State()
-    public private(set) var stacks: [Tab: [EntryViewModel]] = [.search: [], .review: [], .dialogue: [], .talk: [], .history: []]
+    public private(set) var stacks: [Tab: [EntryViewModel]] = [.search: [], .review: [], .dialogue: [], .history: []]
 
     @ObservationIgnored public private(set) var search: SearchViewModel!
     @ObservationIgnored public private(set) var review: ReviewViewModel!
     @ObservationIgnored public private(set) var history: HistoryViewModel!
-    @ObservationIgnored public private(set) var talk: TalkViewModel!
     @ObservationIgnored public private(set) var dialogue: DialogueViewModel!
 
     private let lexicon: Lexicon
@@ -76,16 +75,6 @@ public final class AppModel: Introspectable {
             EntryViewModel(
                 query: word, language: language, languages: languages, edition: edition, lexicon: lexicon, user: user, copy: copy, remembers: false,
                 open: { word, language in self?.review.send(.follow(word, language)) }
-            )
-        }
-        // Un mot ouvert depuis une histoire s'affiche par-dessus elle : on ne
-        // quitte pas l'histoire pour un mot. Un renvoi suivi depuis cette
-        // entrée la remplace. Les histoires sont en français : l'édition Hán
-        // n'a pas l'onglet (voir `tabs`).
-        talk = TalkViewModel(user: user, copy: copy) { [weak self] word in
-            EntryViewModel(
-                query: word, language: .french, languages: languages, edition: edition, lexicon: lexicon, user: user, copy: copy, remembers: false,
-                open: { word, _ in self?.talk.send(.lookUp(word)) }
             )
         }
         dialogue = DialogueViewModel(user: user, copy: copy)
@@ -145,7 +134,6 @@ public final class AppModel: Introspectable {
             switch state.tab {
             case .search: search.send(.appear)
             case .review: review.send(.appear)
-            case .talk: talk.send(.appear)
             case .dialogue: dialogue.send(.appear)
             case .history: history.send(.appear)
             }
@@ -156,7 +144,6 @@ public final class AppModel: Introspectable {
         switch tab {
         case .search: copy.tabSearch
         case .review: copy.tabReview
-        case .talk: copy.tabTalk
         case .dialogue: copy.tabDialogue
         case .history: copy.tabHistory
         }
@@ -179,7 +166,6 @@ public final class AppModel: Introspectable {
         switch state.tab {
         case .search: return search
         case .review: return review
-        case .talk: return talk
         case .dialogue: return dialogue
         case .history: return history
         }

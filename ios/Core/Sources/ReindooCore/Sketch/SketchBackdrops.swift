@@ -4,22 +4,6 @@ import Foundation
 /// haut, la terre en bas ; le milieu reste calme, c'est là que vont les cartes.
 public enum Motif: String, Codable, Sendable, CaseIterable {
     case dawn, night, garden, rain, roofs, rails, party, sea, peaks
-
-    /// Chaque histoire garde le décor qu'elle avait dans les Reels, traduit au crayon.
-    public init(scene: String?) {
-        self = switch scene {
-        case "halftone-dawn": .dawn
-        case "night-reef", "braille-stars": .night
-        case "paper-garden", "paper-garden-kraft": .garden
-        case "koi-mosaic": .rain
-        case "blueprint": .roofs
-        case "departure-board": .rails
-        case "aurora-snow": .party
-        case "honu-lagoon": .sea
-        case "vector-range": .peaks
-        default: .dawn
-        }
-    }
 }
 
 /// Les petits signes de l'écran, tracés à la main : pas une icône de système.

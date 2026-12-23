@@ -1,6 +1,6 @@
 import Foundation
 
-// Les dessins de « Giao tiếp » : la girafe et le chacal, tracés trait par trait
+// Les dessins des conversations : des animaux tracés trait par trait
 // comme à la main — un crayon chaud pour le contour, des crayons de couleur
 // hachurés, un peu de pastel, sur un papier qui a du grain.
 //

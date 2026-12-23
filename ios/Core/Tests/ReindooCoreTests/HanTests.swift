@@ -31,7 +31,7 @@ import Testing
         #expect((try app.state("meaningLanguages", as: [[String: Any]].self))?.compactMap { $0["language"] as? String }
                 == ["vietnamese", "french", "english"])
         #expect(app.app.languages == [.french, .english, .vietnamese])
-        #expect(app.app.state.tabs.map(\.tab) == [.search, .review, .dialogue, .talk, .history])
+        #expect(app.app.state.tabs.map(\.tab) == [.search, .review, .dialogue, .history])
     }
 
     @Test func reindooNeverOffersChineseEvenFromAnOldSetting() throws {
@@ -54,10 +54,10 @@ import Testing
         #expect(throws: IntrospectionError.self) { try app.do("setLanguage", #"{"name":"french"}"#) }
     }
 
-    @Test func hanHasNoTalkTabItsStoriesAreInFrench() throws {
+    @Test func hanHasNoConversationsTheyAreInFrench() throws {
         let app = try han()
         #expect(app.app.state.tabs.map(\.tab) == [.search, .review, .history])
-        #expect(throws: IntrospectionError.self) { try app.do("selectTab", #"{"name":"talk"}"#) }
+        #expect(throws: IntrospectionError.self) { try app.do("selectTab", #"{"name":"dialogue"}"#) }
     }
 
     @Test func hanSearchesBothLanguagesAtOnceWhenAsked() throws {

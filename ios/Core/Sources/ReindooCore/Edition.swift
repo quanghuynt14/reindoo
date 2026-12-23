@@ -27,11 +27,11 @@ public enum Edition: String, Codable, Sendable, CaseIterable {
         }
     }
 
-    /// Les onglets. Les histoires de Parler sont en français : l'édition Hán
+    /// Les onglets. Les conversations sont en français : l'édition Hán
     /// ne l'a pas.
     public var tabs: [AppModel.Tab] {
         switch self {
-        case .reindoo: [.search, .review, .dialogue, .talk, .history]
+        case .reindoo: [.search, .review, .dialogue, .history]
         case .han: [.search, .review, .history]
         }
     }

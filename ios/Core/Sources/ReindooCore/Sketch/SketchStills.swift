@@ -55,13 +55,10 @@ public struct Still: Hashable, Sendable {
         return "sketch-\(use.rawValue)-\(what)"
     }
 
-    /// Tout ce que l'onglet Giao tiếp peut montrer. Les signes restent à part :
+    /// Tout ce que les conversations peuvent montrer. Les signes restent à part :
     /// petits et teintés par le texte, ils se tracent sur place.
     public static var all: [Still] {
-        Sketch.GiraffeMood.allCases.map { head(.giraffe($0)) }
-            + Sketch.JackalMood.allCases.map { head(.jackal($0)) }
-            + Species.allCases.flatMap { species in Sketch.AnimalMood.allCases.map { head(.animal(species, $0)) } }
-            + [scene(.together)]
-            + Motif.allCases.flatMap { [backdrop($0), band($0)] }
+        Species.allCases.flatMap { species in Sketch.AnimalMood.allCases.map { head(.animal(species, $0)) } }
+            + Motif.allCases.map { backdrop($0) }
     }
 }

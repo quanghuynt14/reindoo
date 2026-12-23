@@ -34,13 +34,7 @@ import Testing
         }
     }
 
-    @Test func everyStoryAnimalIsDrawn() {
-        for story in Story.all {
-            for who in story.cast {
-                let name = who.drawing ?? ""
-                #expect(name == "giraffe" || name == "jackal" || Species(rawValue: name) != nil, "\(story.id) : \(who.name)")
-            }
-        }
+    @Test func everyAnimalIsDrawn() {
         for species in Species.allCases {
             for mood in Sketch.AnimalMood.allCases {
                 let plan = Sketch.animal(species, mood).plan(width: 90, height: 90, head: true)
@@ -53,10 +47,7 @@ import Testing
         #expect(Sketch.animal(.bear, .happy).plan(width: 90, height: 90).glints.count < Sketch.animal(.bear, .calm).plan(width: 90, height: 90).glints.count)
     }
 
-    @Test func everyStoryHasADrawnBackdropThatFillsTheScreen() {
-        for story in Story.all {
-            #expect(Motif(scene: story.scene) != .dawn || story.scene == "halftone-dawn", "\(story.id) : \(story.scene)")
-        }
+    @Test func everyBackdropFillsTheScreen() {
         for motif in Motif.allCases {
             // Un téléphone plus étroit que le décor : le décor déborde, il ne laisse pas de bande vide.
             let plan = Sketch.backdrop(motif).plan(width: 90, height: 200)
@@ -112,7 +103,7 @@ import Testing
     }
 }
 
-@Test func everyDrawingTheTalkTabShowsIsPaintedAhead() {
+@Test func everyDrawingTheConversationsShowIsPaintedAhead() {
     let names = Still.all.map(\.name)
     #expect(Set(names).count == names.count)
     for species in Species.allCases {
@@ -120,9 +111,7 @@ import Testing
     }
     for motif in Motif.allCases {
         #expect(Still.all.contains(.backdrop(motif)))
-        #expect(Still.all.contains(.band(motif)))
     }
-    #expect(Still.all.contains(.scene(.together)))
 }
 
 @Test func aHeadSitsOnAPlainGroundAndAWholeAnimalOnPaper() {
