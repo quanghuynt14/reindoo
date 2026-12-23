@@ -16,7 +16,7 @@ Look up a word, even a conjugated one, and get its Vietnamese meaning, examples 
 
 ## The dictionary
 
-The French–Vietnamese and Vietnamese–French entries are written for Reindoo with Claude, about 10,000 words each way. The English–Vietnamese entries come from Wiktionary.
+The French–Vietnamese and Vietnamese–French entries are written for Reindoo with Claude, about 10,000 words each way. The English–Vietnamese entries come from Wiktionary, with about 1,500 of the most common words corrected by Claude.
 
 A separate project, [dictionnaire](https://github.com/quanghuynt14/dictionnaire), holds and compiles them. The iOS build takes the latest commit of its `main` branch and turns its output into the SQLite file the app ships. The web app has French and English to Vietnamese only.
 
