@@ -30,6 +30,8 @@ import Testing
         richer.examples = [Example(sourceSentence: "Un bon élève.", targetTranslation: "Một học sinh giỏi.")]
         #expect(EntryViewModel.withoutEcho([richer], of: ["học sinh"]).count == 1)
         #expect(EntryViewModel.withoutEcho([sense(0, "Học sinh, học trò.")], of: ["học sinh"]).count == 1)
+        // Une précision que la tête a perdue, comme la mise en garde d'une insulte.
+        #expect(EntryViewModel.withoutEcho([sense(0, "Học sinh (từ miệt thị, không nên dùng).")], of: ["học sinh"]).count == 1)
     }
 
     @Test func oneCardPerCategoryAndALongOneFolds() {

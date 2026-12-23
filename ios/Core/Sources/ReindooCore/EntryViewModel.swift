@@ -314,8 +314,11 @@ public final class EntryViewModel: Introspectable, Identifiable {
                 .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         }
         let echoes = Set(tops.map(bare))
+        // La ligne du haut perd ses parenthèses : un sens qui en porte dit
+        // quelque chose de plus, comme « (từ miệt thị, không nên dùng) ».
         func isEcho(_ sense: SenseState) -> Bool {
-            echoes.contains(bare(sense.explain)) && (sense.also.map { echoes.contains(bare($0)) } ?? true)
+            !sense.explain.contains("(") && sense.also?.contains("(") != true
+                && echoes.contains(bare(sense.explain)) && (sense.also.map { echoes.contains(bare($0)) } ?? true)
                 && sense.examples.isEmpty && sense.note == nil && sense.synonyms.isEmpty && sense.antonyms.isEmpty
         }
         var kept: [SenseState] = []
