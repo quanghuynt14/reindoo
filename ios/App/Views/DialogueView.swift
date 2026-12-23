@@ -273,7 +273,7 @@ private struct BubbleRow: View {
                             Button { Speaker.shared.say(bubble.text, in: .french, asked: true) } label: {
                                 Hand.glyph(.speaker, size: 20).frame(width: 44, height: 24, alignment: .bottomTrailing)
                                     // Petit à l'œil, large sous le doigt.
-                                    .contentShape(.rect.inset(by: -10))
+                                    .contentShape(Rectangle().inset(by: -10))
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(listenLabel)
