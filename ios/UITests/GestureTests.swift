@@ -54,7 +54,7 @@ final class GestureTests: XCTestCase {
 
     /// Le détail d'un mot le lit et pose le cœur.
     func testTheEntryListensAndLikes() {
-        let app = launch("-fixture", "returning", "-open", "aller")
+        let app = launch("-fixture", "returning", "-open", "aller", "-noticeFor", "12")
         XCTAssertTrue(app.staticTexts["aller"].waitForExistence(timeout: 15))
 
         app.buttons["entry.listen"].tap()
@@ -64,8 +64,9 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(like.waitForExistence(timeout: 5))
         XCTAssertFalse(like.isSelected)
         like.tap()
-        // La phrase d'abord : elle part après deux secondes et demie.
-        XCTAssertTrue(app.staticTexts["like.notice"].waitForExistence(timeout: 2), "une phrase dit ce que le cœur fait")
+        // Le simulateur répond parfois après les 2,6 s de la phrase : on
+        // l'a rallongée au lancement.
+        XCTAssertTrue(app.staticTexts["like.notice"].waitForExistence(timeout: 8), "une phrase dit ce que le cœur fait")
         XCTAssertTrue(like.isSelected, "le cœur se pose")
         snap("entry-liked")
         like.tap()
@@ -191,7 +192,7 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Tôi đi học."].waitForExistence(timeout: 8), "le sens vient seul")
         // Les boutons tiennent au bas de la page : leur hauteur dit si la
         // page est bien calée.
-        let likes = app.buttons.matching(identifier: "Like")
+        let likes = app.buttons.matching(identifier: "Review more often")
         let settled = likes.firstMatch.frame.midY
 
         app.swipeUp()
@@ -242,12 +243,13 @@ final class GestureTests: XCTestCase {
 
     /// Tenir le doigt arrête le trait : le sens attend qu'on lâche.
     func testHoldingPausesTheReveal() {
-        let app = launch("-fixture", "returning", "-tab", "review")
+        // 2,2 s passent parfois avant même que le doigt se pose.
+        let app = launch("-fixture", "returning", "-tab", "review", "-revealAfter", "8")
         let word = app.staticTexts["aller"]
         XCTAssertTrue(word.waitForExistence(timeout: 15))
-        word.press(forDuration: 4)
+        word.press(forDuration: 10)
         XCTAssertFalse(app.staticTexts["Tôi đi học."].exists, "tenu plus longtemps que l'attente, le sens n'est pas venu")
-        XCTAssertTrue(app.staticTexts["Tôi đi học."].waitForExistence(timeout: 8), "lâché, le trait reprend et le sens vient")
+        XCTAssertTrue(app.staticTexts["Tôi đi học."].waitForExistence(timeout: 15), "lâché, le trait reprend et le sens vient")
     }
 
     /// Le sens d'abord : le mot attend la fin du trait, puis paraît à sa place.
@@ -286,7 +288,7 @@ final class GestureTests: XCTestCase {
         assertAlive(app, "l'app a planté en fermant la note")
 
         let plain = launch("-fixture", "returning", "-open", "aller")
-        XCTAssertTrue(plain.buttons["Like"].waitForExistence(timeout: 15))
+        XCTAssertTrue(plain.buttons["Review more often"].waitForExistence(timeout: 15))
         XCTAssertFalse(plain.buttons["Remember it"].exists, "aller n'a rien à raconter : pas de cerveau")
     }
 

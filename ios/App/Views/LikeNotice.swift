@@ -5,6 +5,18 @@ import SwiftUI
 struct LikeNotice: ViewModifier {
     @Binding var text: String?
 
+    /// `-noticeFor 12` : plus long, pour les tests de geste. Hors des versions publiées.
+    private static let seconds: Double = {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-noticeFor"), index + 1 < arguments.count,
+           let seconds = Double(arguments[index + 1]) {
+            return seconds
+        }
+        #endif
+        return 2.6
+    }()
+
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
             if let text {
@@ -24,7 +36,7 @@ struct LikeNotice: ViewModifier {
                     // Un nouveau toucher relance le temps.
                     .task(id: text) {
                         AccessibilityNotification.Announcement(text).post()
-                        try? await Task.sleep(for: .seconds(2.6))
+                        try? await Task.sleep(for: .seconds(Self.seconds))
                         guard !Task.isCancelled else { return }
                         self.text = nil
                     }
