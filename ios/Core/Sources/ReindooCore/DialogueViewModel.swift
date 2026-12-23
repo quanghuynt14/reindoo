@@ -3,7 +3,8 @@ import Observation
 
 /// L'onglet des conversations : il s'ouvre sur une histoire, pas sur une liste.
 /// Vers le haut, la réplique suivante ; après la dernière, les tournures
-/// rencontrées, puis l'histoire suivante. De côté, on passe l'histoire.
+/// rencontrées, puis l'histoire suivante. À gauche, on passe l'histoire ; à
+/// droite, on retrouve celle d'avant, là où on l'avait laissée.
 @MainActor
 @Observable
 public final class DialogueViewModel: Introspectable {
@@ -68,6 +69,8 @@ public final class DialogueViewModel: Introspectable {
         case rewind
         /// L'histoire suivante, tout de suite.
         case skip
+        /// L'histoire d'avant, à la réplique où on l'avait quittée.
+        case previous
         case openPhrase(Int)
         case closePhrase
         case toggleGloss
@@ -85,6 +88,8 @@ public final class DialogueViewModel: Introspectable {
     private var index = 0
     /// Répliques montrées, de 1 à `lines.count` ; un de plus : les tournures.
     private var step = 1
+    /// Où l'on en était dans les histoires quittées depuis le lancement.
+    private var left: [String: Int] = [:]
 
     init(stories: [Dialogue] = Dialogue.all, user: UserStore, copy: Copy) {
         self.stories = stories
@@ -119,7 +124,15 @@ public final class DialogueViewModel: Introspectable {
                 step = stories[index].lines.count + 1
             }
         case .skip:
+            // Une histoire commencée reprend ; une histoire finie se relit du début.
+            let next = stories[(index + 1) % stories.count]
+            let resumed = left[next.id].flatMap { $0 <= next.lines.count ? $0 : nil } ?? 1
             go(to: index + 1)
+            step = resumed
+        case .previous:
+            guard index > 0 else { return }
+            go(to: index - 1)
+            step = left[stories[index].id] ?? 1
         case .openPhrase(let id):
             guard stories[index].phrases.indices.contains(id) else { return }
             state.phrase = phrase(id)
@@ -136,6 +149,7 @@ public final class DialogueViewModel: Introspectable {
 
     /// Après la dernière histoire, la première : on ne tombe jamais sur un mur.
     private func go(to target: Int) {
+        left[stories[index].id] = step
         index = target % stories.count
         step = 1
         try? user.setSetting(Self.storySetting, stories[index].id)
@@ -198,7 +212,7 @@ public final class DialogueViewModel: Introspectable {
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
     public var nodeActions: [(name: String, input: String)] {
-        [("appear", ""), ("advance", ""), ("rewind", ""), ("skip", ""), ("openPhrase", "{id}"), ("closePhrase", ""), ("toggleGloss", "")]
+        [("appear", ""), ("advance", ""), ("rewind", ""), ("skip", ""), ("previous", ""), ("openPhrase", "{id}"), ("closePhrase", ""), ("toggleGloss", "")]
     }
 
     public func perform(_ action: String, input: Data?) throws -> Bool {
@@ -207,6 +221,7 @@ public final class DialogueViewModel: Introspectable {
         case "advance": send(.advance)
         case "rewind": send(.rewind)
         case "skip": send(.skip)
+        case "previous": send(.previous)
         case "openPhrase": send(.openPhrase(try Input.decode(Input.Number.self, input, action: action, expected: "{id}").id))
         case "closePhrase": send(.closePhrase)
         case "toggleGloss": send(.toggleGloss)
