@@ -76,6 +76,34 @@ struct DialogueTests {
         #expect(try app.state("id") == Dialogue.all[0].id, "après la dernière, la première")
     }
 
+    @Test func goingBackFindsTheStoryWhereItWasLeft() throws {
+        let app = try open()
+        try app.do("advance")
+        try app.do("advance")
+        try app.do("skip")
+        try app.do("advance")
+        try app.do("previous")
+        #expect(try app.state("id") == Dialogue.all[0].id)
+        #expect(try bubbles(app).count == 3, "la réplique où l'on était")
+        try app.do("skip")
+        #expect(try bubbles(app).count == 2, "l'autre aussi a gardé sa place")
+
+        // Avant la première, rien : on ne saute pas à la fin.
+        try app.do("previous")
+        try app.do("previous")
+        #expect(try app.state("id") == Dialogue.all[0].id)
+        #expect(try bubbles(app).count == 3)
+    }
+
+    @Test func aFinishedStoryStartsAgainWhenItComesBackAround() throws {
+        let app = try open()
+        for _ in 0..<(Dialogue.all[0].lines.count + 1) { try app.do("advance") }
+        #expect(try app.state("id") == Dialogue.all[1].id)
+        for _ in 1..<Dialogue.all.count { try app.do("skip") }
+        #expect(try app.state("id") == Dialogue.all[0].id)
+        #expect(try bubbles(app).count == 1)
+    }
+
     @Test func touchingAPhraseExplainsItWithoutLeavingTheStory() throws {
         let app = try open()
         let phrase = Dialogue.all[0].phrases[0]

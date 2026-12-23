@@ -4,22 +4,27 @@ import SwiftUI
 /// Le même papier et le même crayon que les autres dessins de l'app.
 private let paper = Color(red: 0.99, green: 0.97, blue: 0.93)
 private let pencil = Color(red: 0.2, green: 0.13, blue: 0.11)
+/// Les tournures : bleu ciel sur un voile du même bleu. Le rouge se lisait
+/// comme une faute.
+private let sky = Color(red: 0.02, green: 0.42, blue: 0.72)
+private let skyWash = Color(red: 0.78, green: 0.9, blue: 1)
 
 /// Une conversation plein écran, dès l'ouverture de l'onglet. Le doigt monte :
-/// la réplique suivante arrive par le bas. Il part à gauche : on passe à une
-/// autre histoire.
+/// la réplique suivante arrive par le bas. Il part à gauche : l'histoire
+/// suivante ; à droite : celle d'avant.
 struct DialogueView: View {
     let model: DialogueViewModel
 
     @State private var pull: CGSize = .zero
     /// D'où entre l'histoire suivante : du bas quand on avance, de la droite
-    /// quand on la passe, du haut quand on revient.
+    /// quand on la passe, de la gauche ou du haut quand on revient.
     @State private var entrance: Edge = .bottom
     @AppStorage("reel.readAloud") private var readAloud = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let pace = Animation.smooth(duration: 0.38)
-    /// Combien de répliques restent à l'écran : assez pour suivre l'échange.
-    private static let visible = 3
+    /// Les répliques gardées à l'écran, avec leur traduction : on relit sans
+    /// revenir en arrière. Celles qui dépassent glissent sous le titre.
+    private static let visible = 5
 
     var body: some View {
         let state = model.state
@@ -62,7 +67,8 @@ struct DialogueView: View {
             switch edge {
             case .bottom: move(.advance)
             case .top: move(.rewind)
-            case .leading, .trailing: move(.skip)
+            case .leading: move(.previous)
+            case .trailing: move(.skip)
             }
         }
     }
@@ -74,12 +80,12 @@ struct DialogueView: View {
             .onChanged { value in
                 let (x, y) = (value.translation.width, value.translation.height)
                 // L'écran suit un peu le doigt : on sent que le geste est pris.
-                pull = abs(x) > abs(y) ? CGSize(width: min(0, x) * 0.5, height: 0) : CGSize(width: 0, height: y * 0.18)
+                pull = abs(x) > abs(y) ? CGSize(width: x * 0.5, height: 0) : CGSize(width: 0, height: y * 0.18)
             }
             .onEnded { value in
                 let (x, y) = (value.predictedEndTranslation.width, value.predictedEndTranslation.height)
                 if abs(x) > abs(y) {
-                    if x < -120 { move(.skip) } else { settle() }
+                    if x < -120 { move(.skip) } else if x > 120 { move(.previous) } else { settle() }
                 } else if y < -80 {
                     move(.advance)
                 } else if y > 80 {
@@ -95,6 +101,7 @@ struct DialogueView: View {
     private func move(_ action: DialogueViewModel.Action) {
         entrance = switch action {
         case .skip: .trailing
+        case .previous: .leading
         case .rewind: .top
         default: .bottom
         }
@@ -123,14 +130,25 @@ struct DialogueView: View {
                 .background(paper.opacity(0.85), in: .rect(cornerRadius: 14))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 0)
             if let recap = state.recap {
+                Spacer(minLength: 0)
                 recapCard(recap, state)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+                Spacer(minLength: 0)
             } else {
-                bubbles(state)
+                // Posées en bas, comme une discussion ; le haut s'efface.
+                Color.clear
+                    .overlay(alignment: .bottom) {
+                        bubbles(state).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .clipped()
+                    .mask {
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                            Color.black
+                        }
+                    }
             }
-            Spacer(minLength: 0)
             Label { Text(state.hint) } icon: { Hand.glyph(.up, size: 14) }
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 14).padding(.vertical, 8)
@@ -162,7 +180,7 @@ struct DialogueView: View {
                 BubbleRow(bubble: bubble, isLast: isLast, showsGloss: state.showsGloss, listenLabel: state.listenLabel) {
                     model.send(.openPhrase($0))
                 }
-                .opacity(isLast ? 1 : 0.62)
+                .opacity(isLast ? 1 : 0.86)
                 .transition(reduceMotion ? .opacity : .asymmetric(
                     insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity
                 ))
@@ -235,14 +253,14 @@ private struct BubbleRow: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(line)
                     .font(.system(.title3, design: .serif).weight(.semibold))
-                    .tint(Theme.accent)
+                    .tint(sky)
                     .fixedSize(horizontal: false, vertical: true)
                     // Les tournures sont des liens : on les touche dans la phrase.
                     .environment(\.openURL, OpenURLAction { url in
                         if let id = Int(url.lastPathComponent) { open(id) }
                         return .handled
                     })
-                if showsGloss, isLast {
+                if showsGloss {
                     Text(bubble.gloss).font(.callout).opacity(0.78).fixedSize(horizontal: false, vertical: true)
                 }
                 if isLast {
@@ -265,7 +283,8 @@ private struct BubbleRow: View {
             var part = AttributedString(segment.text)
             if let id = segment.phrase {
                 part.link = URL(string: "reindoo://phrase/\(id)")
-                part.underlineStyle = .single
+                part.foregroundColor = sky
+                part.backgroundColor = skyWash
             }
             out += part
         }
