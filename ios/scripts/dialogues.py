@@ -28,7 +28,7 @@ TWINS = [
     {"francais", "randonnee"},
     {"train", "depart"},
     {"surprise", "lunettes", "improviste"},
-    {"ronflement", "canicule", "incruste"},
+    {"ronflement", "canicule", "incruste", "garderie"},
     {"telephone", "resolutions", "devoirs"},
     {"reunion", "augmentation", "entretien", "premier-jour", "demission"},
 ]
