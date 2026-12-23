@@ -10,6 +10,18 @@ public enum UILanguage: String, Codable, Sendable, CaseIterable {
         let prefix = (code ?? "").lowercased().prefix(2)
         self = UILanguage(rawValue: String(prefix)) ?? .english
     }
+
+    /// La langue au lancement. Reindoo s'adresse aux Vietnamiens qui apprennent
+    /// le français : leur téléphone est souvent en français ou en anglais, et
+    /// l'app parle vietnamien quand même. Une langue choisie pour l'app dans
+    /// Réglages l'emporte. Reindoo Hán Việt suit le système.
+    public init(edition: Edition, chosen: [String]?, system: String?) {
+        if edition == .reindoo {
+            self = chosen?.first.map { UILanguage(code: $0) } ?? .vietnamese
+        } else {
+            self.init(code: system)
+        }
+    }
 }
 
 /// Le texte que l'app affiche, dans la langue de l'interface. Core le pose

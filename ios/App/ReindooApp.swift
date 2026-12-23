@@ -30,10 +30,23 @@ struct ReindooApp: App {
 struct Launch {
     let result: Result<AppModel, Error>
 
-    /// La langue de l'interface suit celle que le système donne à l'app :
-    /// Réglages › Reindoo › Langue. Les trois sont déclarées par les dossiers
-    /// `.lproj` de Resources.
-    static let copy = Copy(UILanguage(code: Bundle.main.preferredLocalizations.first))
+    /// Le vietnamien, sauf choix fait dans Réglages › Reindoo › Langue. Les
+    /// trois langues sont déclarées par les dossiers `.lproj` de Resources.
+    static let copy = Copy(UILanguage(
+        edition: edition,
+        chosen: chosenLanguages,
+        system: Bundle.main.preferredLocalizations.first
+    ))
+
+    /// Réglages range le choix dans le domaine de l'app ; sans choix, la clé
+    /// n'y est pas (`UserDefaults.standard` rendrait la liste du système).
+    /// `-AppleLanguages "(en)"`, des tests, passe devant.
+    private static var chosenLanguages: [String]? {
+        let key = "AppleLanguages"
+        let defaults = UserDefaults.standard
+        if let asked = defaults.volatileDomain(forName: UserDefaults.argumentDomain)[key] as? [String] { return asked }
+        return Bundle.main.bundleIdentifier.flatMap { defaults.persistentDomain(forName: $0)?[key] as? [String] }
+    }
 
     /// Reindoo ou Reindoo Hán Việt : la cible Xcode le dit dans l'Info.plist
     /// (`ReindooEdition`). L'app d'origine n'a pas la clé, et reste reindoo.

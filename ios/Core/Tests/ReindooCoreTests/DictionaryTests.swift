@@ -906,6 +906,11 @@ import Testing
         #expect(UILanguage(code: "vi_VN") == .vietnamese)
         #expect(UILanguage(code: "de") == .english)
         #expect(UILanguage(code: nil) == .english)
+        // Reindoo parle vietnamien, quel que soit le téléphone.
+        #expect(UILanguage(edition: .reindoo, chosen: nil, system: "fr") == .vietnamese)
+        #expect(UILanguage(edition: .reindoo, chosen: [], system: "en") == .vietnamese)
+        #expect(UILanguage(edition: .reindoo, chosen: ["fr-FR", "en"], system: "fr") == .french)
+        #expect(UILanguage(edition: .han, chosen: nil, system: "en") == .english)
     }
 }
 
