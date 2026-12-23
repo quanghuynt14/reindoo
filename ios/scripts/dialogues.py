@@ -16,13 +16,28 @@ import sys
 OUT = pathlib.Path(__file__).resolve().parent.parent / "Core/Sources/ReindooCore/Dialogue/DialogueData.swift"
 
 # Même ressort de chute : à ne pas lire à la file.
-TWINS = [{"prenom", "rencard", "reveil", "cadeau"}, {"jalousie", "mauvais-message", "confidence"},
-         {"croissant", "addition", "cles"}, {"pari", "gps"}]
+TWINS = [
+    {"prenom", "rencard", "reveil", "cadeau"},
+    {"jalousie", "mauvais-message", "confidence"},
+    {"croissant", "addition", "cles"},
+    {"pari", "gps"},
+    {"voisins", "karaoke", "conseil", "ronflement"},
+    {"gps", "coiffeur", "peinture"},
+    {"fauche", "loto", "cadeau"},
+    {"expose", "concert", "musee", "restaurant"},
+    {"francais", "randonnee"},
+    {"train", "depart"},
+    {"surprise", "lunettes", "improviste"},
+    {"ronflement", "canicule", "incruste"},
+    {"telephone", "resolutions", "devoirs"},
+    {"reunion", "augmentation", "entretien", "premier-jour", "demission"},
+]
+LAST = "depart"  # un adieu qui finit en invitation : la dernière
 APART = 6
 
 
 def shuffled(rows):
-    fixed, rest = rows[:3], rows[3:]
+    fixed, rest = rows[:3], [r for r in rows[3:] if r["id"] != LAST]
     rng = random.Random(99)
     rng.shuffle(rest)
     out = list(fixed)
@@ -35,7 +50,7 @@ def shuffled(rows):
         best = min(rest, key=cost)
         rest.remove(best)
         out.append(best)
-    return out
+    return out + [r for r in rows[3:] if r["id"] == LAST]
 
 
 rows = shuffled([json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()])
