@@ -9,8 +9,8 @@ export const LANGUAGE = {
 /**
  * Les couples que le dictionnaire sert, et les seuls.
  *
- * Chacun a un lexique compilé derrière lui — 45 987 vedettes françaises,
- * 119 091 anglaises, glosées en vietnamien. Les autres n'en ont pas et n'en
+ * Chacun a un lexique compilé derrière lui — 9 733 vedettes françaises,
+ * 9 205 anglaises, glosées en vietnamien. Les autres n'en ont pas et n'en
  * auront pas : c'était l'affaire du modèle de langue, qui répondait sur
  * n'importe quel couple parce qu'il inventait.
  *

@@ -14,7 +14,7 @@ The dictionary ships inside the app. The words you look up, and your progress in
 
 ## Links
 
-An entry can link to its page on Wiktionary. Tapping the link opens your browser. From there, the [Wikimedia Foundation's privacy policy](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) applies.
+Entries link to no website. In versions up to 1.9, an English entry could link to its page on Wiktionary. Tapping that link opened your browser, where the [Wikimedia Foundation's privacy policy](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) applies.
 
 ## Speech
 

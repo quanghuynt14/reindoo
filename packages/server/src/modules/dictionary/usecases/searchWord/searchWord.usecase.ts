@@ -99,12 +99,10 @@ export function createSearchWordUsecase({
     // Ce que le mot tapé est aussi une flexion de. Consulté dans les deux cas,
     // et pas seulement quand la recherche directe échoue.
     //
-    // Le Wiktionnaire vietnamien donne à « went » sa propre entrée, dont la
-    // glose entière est « động từ quá khứ của go » — un renvoi, pas un sens.
-    // La recherche directe la trouvait, s'arrêtait là, et le lecteur repartait
-    // sans savoir ce que « go » veut dire. C'est le même problème que le bundle
-    // règle avec ses pages de forme ambiguë, et il se règle ici pareil : on
-    // rattache les deux.
+    // « saw » est un nom, la scie, et le passé de « see ». La recherche directe
+    // trouverait la scie et s'arrêterait là. C'est le même problème que le
+    // bundle règle avec ses pages de forme ambiguë, et il se règle ici pareil :
+    // on rattache les deux.
     const lemmas = await dictionaryRepository.findLemmasForForm({
       form: searchingWord,
       sourceLanguage,

@@ -501,34 +501,12 @@ function DictionarySearch() {
                   </div>
                 ))}
               </CardContent>
-              {result.wiki && (
-                <>
-                  <Separator />
-                  <CardFooter className="pt-4">
-                    {/* Le dictionnaire est compilé : quand une glose a l'air
-                        fausse, il n'y a rien à interroger. Ce lien rouvre
-                        l'article d'où elle vient. */}
-                    <a
-                      href={result.wiki}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-2"
-                    >
-                      Kiểm tra trên vi.wiktionary
-                    </a>
-                  </CardFooter>
-                </>
-              )}
-              {/* Pas d'article derrière : l'entrée est de nous, écrite avec
-                  Claude. Le lecteur doit le savoir avant de s'y fier. */}
-              {!result.wiki && result.sourceLanguage === LANGUAGE.FRENCH && (
-                <>
-                  <Separator />
-                  <CardFooter className="pt-4">
-                    <p className="text-sm text-muted-foreground">Reindoo soạn cùng Claude (AI)</p>
-                  </CardFooter>
-                </>
-              )}
+              {/* L'entrée est de nous, écrite avec Claude. Le lecteur doit le
+                  savoir avant de s'y fier. */}
+              <Separator />
+              <CardFooter className="pt-4">
+                <p className="text-sm text-muted-foreground">Reindoo soạn cùng Claude (AI)</p>
+              </CardFooter>
             </Card>
           </div>
         )}

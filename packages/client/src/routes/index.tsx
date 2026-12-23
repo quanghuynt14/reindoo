@@ -89,11 +89,11 @@ const TOOLS = [
 const CHECKLIST: Array<{ question: string; yes: boolean }> = [
   { question: 'Gõ « allions », ra trang của « aller »?', yes: true },
   { question: 'Vẫn thấy đúng dạng mình đã gõ trên màn hình?', yes: true },
-  { question: 'Gõ « went », có luôn cả « go » để bấm sang?', yes: true },
+  { question: 'Gõ « went », ra trang của « go »?', yes: true },
   { question: 'Gõ sai chính tả, vẫn gợi ý được từ gần nhất?', yes: true },
   { question: 'Từ tiếng Pháp nào cũng có phiên âm IPA?', yes: true },
   { question: 'Bấm một cái là máy đọc to từ đó?', yes: true },
-  { question: 'Từ tiếng Pháp nào cũng có câu ví dụ, kèm bản dịch?', yes: true },
+  { question: 'Có câu ví dụ, kèm bản dịch?', yes: true },
   { question: 'Mục từ do AI soạn thì ghi rõ là do AI soạn?', yes: true },
   { question: 'Gắn sao một từ để dành lại?', yes: true },
   { question: 'Xem lại toàn bộ lịch sử tra cứu?', yes: true },
@@ -102,7 +102,6 @@ const CHECKLIST: Array<{ question: string; yes: boolean }> = [
   { question: 'Có bảng lệnh ⌘K để tra mà không rời bàn phím?', yes: true },
   { question: 'Có chế độ tối?', yes: true },
   { question: 'Dùng được trên điện thoại?', yes: true },
-  { question: 'Mục từ tiếng Anh nào cũng dẫn về bài Wiktionary gốc?', yes: true },
   { question: 'Nói thẳng khi không có từ, thay vì bịa ra một nghĩa?', yes: true },
   { question: 'Tra từ mà không phải chờ một mô hình ngôn ngữ trả lời?', yes: true },
   { question: 'Có quảng cáo chen vào giữa mục từ?', yes: false },
@@ -123,7 +122,7 @@ const CHECKLIST: Array<{ question: string; yes: boolean }> = [
  */
 const NUMBERS = [
   { value: '9.733', label: 'mục từ tiếng Pháp' },
-  { value: '119.108', label: 'mục từ tiếng Anh' },
+  { value: '9.205', label: 'mục từ tiếng Anh' },
   { value: '2', label: 'cặp ngôn ngữ, và chỉ hai' },
   { value: '0', label: 'mô hình ngôn ngữ chạy lúc bạn tra từ' },
 ]
@@ -142,11 +141,11 @@ function LandingPage() {
             </p>
             <h1 className="text-4xl font-bold tracking-tight text-balance sm:text-5xl">
               Cuốn từ điển thẳng thắn đến mức dễ chịu: tra một từ, hiểu ngay, và luôn biết
-              nghĩa đó đến từ đâu.
+              ai đã viết nghĩa đó.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-              9.733 mục từ tiếng Pháp do Reindoo soạn cùng Claude, 119.108 mục từ tiếng Anh
-              lấy từ Wiktionary, tất cả giải nghĩa bằng tiếng Việt. Mọi thứ có sẵn từ trước:
+              9.205 mục từ tiếng Anh và 9.733 mục từ tiếng Pháp, do Reindoo soạn cùng Claude,
+              tất cả giải nghĩa bằng tiếng Việt. Mọi thứ có sẵn từ trước:
               lúc bạn tra, không có mô hình ngôn ngữ nào đoán hộ.
             </p>
 
@@ -276,7 +275,7 @@ function LandingPage() {
               </p>
               <p>
                 Bây giờ mỗi mục từ được soạn xong từ trước và đọc thẳng từ cơ sở dữ liệu.
-                Phần tiếng Pháp vẫn do AI soạn, nhưng soạn một lần, dựa trên cách dùng thật,
+                Các mục từ vẫn do AI soạn, nhưng soạn một lần, dựa trên cách dùng thật,
                 rồi giữ nguyên: ai tra cũng thấy như nhau, và chỗ nào sai thì sửa được. Từ
                 điển là hữu hạn.
               </p>
@@ -300,21 +299,20 @@ function LandingPage() {
           <div className="grid items-start gap-12 lg:grid-cols-2">
             <div>
               <h2 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-                Mỗi mục từ đều nói nó đến từ đâu.
+                Mỗi mục từ đều nói ai viết ra nó.
               </h2>
               <div className="mt-6 space-y-5 text-lg leading-relaxed text-muted-foreground">
                 <p>
-                  Tiếng Anh lấy từ Wiktionary tiếng Việt. Có chỗ mỏng, có chỗ cũ. Cuối mỗi mục
-                  từ có một dòng: <em>Kiểm tra trên vi.wiktionary</em>. Nó mở ra đúng bài đã
-                  sinh ra cái nghĩa bạn vừa đọc.
+                  Tiếng Anh và tiếng Pháp đều do Reindoo soạn cùng Claude, một mô hình ngôn ngữ:
+                  những từ hay gặp nhất, với câu ví dụ viết riêng cho từng từ. Từ hiếm thì không
+                  có.
                 </p>
                 <p>
-                  Tiếng Pháp do Reindoo soạn cùng Claude, một mô hình ngôn ngữ: những từ hay gặp
-                  nhất, với câu ví dụ viết riêng cho từng từ. Chưa có người đọc lại hết từng
+                  Một Claude viết, một Claude khác kiểm tra lại. Chưa có người đọc lại hết từng
                   mục, nên vẫn có thể có chỗ sai. Dòng cuối mỗi mục từ ghi rõ là do AI soạn.
                 </p>
                 <p className="text-foreground">
-                  Bỏ những dòng đó đi thì cuốn từ điển trở nên không thể bắt bẻ — mà{' '}
+                  Bỏ dòng đó đi thì cuốn từ điển trở nên không thể bắt bẻ — mà{' '}
                   <span className="font-semibold">
                     không thể bắt bẻ không phải là đúng
                   </span>
@@ -325,10 +323,8 @@ function LandingPage() {
             <div>
               <EntrySpecimen entry={ENGLISH_SPECIMEN} />
               <p className="mt-3 text-sm text-muted-foreground">
-                <span className="font-serif">went</span> có mục từ riêng, và cả nội dung của
-                nó là « động từ quá khứ của go ». Hiện nó một mình là trả cho người đọc một cái
-                trỏ thay vì một nghĩa — nên <span className="font-serif">go</span> luôn đi
-                kèm, và bấm được.
+                Bạn gõ <span className="font-serif">went</span>, dạng vừa đọc thấy trong câu. Trang
+                của <span className="font-serif">go</span> mở ra, và vẫn ghi lại dạng bạn đã gõ.
               </p>
             </div>
           </div>

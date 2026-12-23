@@ -25,7 +25,7 @@ export type Word = {
   // et l'historique en garde.
   ipa?: string[];
   audio?: string;
-  /** L'article du Wiktionnaire d'où sort l'entrée — pour vérifier une glose. */
+  /** Un article source. Aucune entrée n'en a plus : elles sont toutes de nous. */
   wiki?: string;
   derived?: string[];
   /** La forme tapée, quand elle n'est pas la vedette : « allions » pour aller. */

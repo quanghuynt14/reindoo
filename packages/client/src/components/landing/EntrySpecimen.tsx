@@ -17,9 +17,8 @@ import { Separator } from '@/components/ui/separator'
  * image se démode dès qu'on touche à la carte ; celle-ci suit les jetons, le
  * thème sombre et les deux faces toute seule.
  *
- * Les données sont celles de la base, recopiées : l'entrée de « aller » a ici
- * son premier sens seulement, et « went » n'a ni phonétique ni exemple parce
- * que la vraie n'en a pas. Une vitrine plus belle que le magasin se paie à la
+ * Les données sont celles de la base, recopiées : « aller » et « go » ont ici
+ * leur premier sens seulement. Une vitrine plus belle que le magasin se paie à la
  * première recherche.
  *
  * Le partage des polices est la règle de DESIGN.md, et il est visible ici :
@@ -32,13 +31,11 @@ type Specimen = {
   ipa?: string
   /** La forme tapée, quand elle diffère de la vedette : « allions » → « aller ». */
   matchedForm?: string
-  /** Une entrée-renvoi ne se montre jamais seule : « went » sans « go » ne dit rien. */
+  /** Les autres mots dont la forme tapée est une flexion. */
   alsoFrom?: Array<string>
   translated: string
   explain: string
   examples?: Array<{ source: string; target: string }>
-  /** Absent : une entrée écrite par nous, et la carte le dit. */
-  wiki?: string
 }
 
 export const FRENCH_SPECIMEN: Specimen = {
@@ -61,11 +58,21 @@ export const FRENCH_SPECIMEN: Specimen = {
 }
 
 export const ENGLISH_SPECIMEN: Specimen = {
-  word: 'went',
-  alsoFrom: ['go'],
-  translated: 'động từ quá khứ của go',
-  explain: '(Động từ) động từ quá khứ của go.',
-  wiki: 'https://vi.wiktionary.org/wiki/went',
+  word: 'go',
+  ipa: '/ɡoʊ/',
+  matchedForm: 'went',
+  translated: 'đi / diễn ra / trở nên',
+  explain: '(Động từ) đi (di chuyển đến một nơi)',
+  examples: [
+    {
+      source: 'Where are you going?',
+      target: 'Bạn đi đâu đấy?',
+    },
+    {
+      source: 'I go to work by bus.',
+      target: 'Tôi đi làm bằng xe buýt.',
+    },
+  ],
 }
 
 export function EntrySpecimen({ entry }: { entry: Specimen }) {
@@ -125,13 +132,7 @@ export function EntrySpecimen({ entry }: { entry: Specimen }) {
       </CardContent>
       <Separator />
       <CardFooter className="pt-4">
-        {entry.wiki ? (
-          <span className="text-sm text-muted-foreground underline underline-offset-2">
-            Kiểm tra trên vi.wiktionary
-          </span>
-        ) : (
-          <span className="text-sm text-muted-foreground">Reindoo soạn cùng Claude (AI)</span>
-        )}
+        <span className="text-sm text-muted-foreground">Reindoo soạn cùng Claude (AI)</span>
       </CardFooter>
     </Card>
   )

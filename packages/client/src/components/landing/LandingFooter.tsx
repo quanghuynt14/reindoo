@@ -12,10 +12,9 @@ import { SECTION, anchor } from '@/components/landing/sections'
  * justement de passer une page entière à construire.
  *
  * Le reste porte la seule chose qui n'est pas négociable ici : l'attribution.
- * L'anglais vient du Wiktionnaire vietnamien, la phonétique et les fréquences
- * du français viennent de Lexique, les deux sous CC BY-SA : une page qui les
- * sert sans le dire s'approprie un travail collectif. Le français, lui, est
- * écrit avec Claude, et ça se dit aussi. La liste complète est dans
+ * La phonétique et les fréquences du français viennent de Lexique, sous
+ * CC BY-SA : une page qui les sert sans le dire s'approprie un travail
+ * collectif. Les entrées sont écrites avec Claude, et ça se dit aussi. La liste complète est dans
  * THIRD_PARTY_NOTICES.md.
  */
 
@@ -28,7 +27,6 @@ const READ_MORE = [
 ]
 
 const EXTERNAL = [
-  { href: 'https://vi.wiktionary.org', label: 'Wiktionary tiếng Việt' },
   { href: 'http://www.lexique.org', label: 'Lexique 3.83' },
   {
     href: 'https://creativecommons.org/licenses/by-sa/4.0/deed.vi',
@@ -97,10 +95,10 @@ export function LandingFooter() {
 
         <div className="mt-12 space-y-3 border-t pt-8 text-sm text-muted-foreground">
           <p>
-            Mục từ tiếng Anh lấy từ Wiktionary tiếng Việt và dẫn ngược về bài gốc. Mục từ
-            tiếng Pháp do Reindoo soạn cùng Claude; phiên âm và tần suất của chúng dựa trên
-            Lexique 3.83 (Boris New và Christophe Pallier). Wiktionary và Lexique dùng theo
-            giấy phép CC BY-SA 4.0.
+            Mục từ tiếng Anh và tiếng Pháp do Reindoo soạn cùng Claude. Phiên âm và tần suất
+            tiếng Pháp dựa trên Lexique 3.83 (Boris New và Christophe Pallier), tần suất tiếng
+            Anh dựa trên FrequencyWords, cả hai theo giấy phép CC BY-SA 4.0. Phiên âm tiếng Anh
+            lấy từ CMU Pronouncing Dictionary.
           </p>
           <p>
             <span className="font-semibold text-foreground">Reindoo</span> — một cuốn từ điển,

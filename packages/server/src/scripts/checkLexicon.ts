@@ -8,9 +8,8 @@
  * doivent tomber *exactement* sur les totaux attendus — un document en moins
  * est un mot qu'on ne trouvera jamais, et rien d'autre ne le signalerait.
  *
- * Les totaux viennent de la sortie de `emit_frvi.py` (français) et de
- * `emit_mongo.py` (anglais), qui les impriment à chaque génération. Les mettre
- * à jour ici quand la source bouge.
+ * Les totaux viennent de la sortie de `emit_frvi.py`, qui les imprime à chaque
+ * génération. Les mettre à jour ici quand la source bouge.
  */
 
 import process from 'node:process';
@@ -18,7 +17,7 @@ import { MongoClient } from 'mongodb';
 
 const EXPECTED: Record<string, { words: number, forms: number }> = {
   french: { words: 9_733, forms: 87_223 },
-  english: { words: 119_108, forms: 199_674 },
+  english: { words: 9_205, forms: 16_217 },
 };
 
 // Ce qu'un dictionnaire doit savoir faire, et que le seul comptage ne dit pas.
