@@ -4,10 +4,10 @@ import SwiftUI
 /// Le même papier et le même crayon que les autres dessins de l'app.
 private let paper = Color(red: 0.99, green: 0.97, blue: 0.93)
 private let pencil = Color(red: 0.2, green: 0.13, blue: 0.11)
-/// Les tournures : bleu ciel sur un voile du même bleu. Le rouge se lisait
-/// comme une faute.
+/// Les tournures : en bleu, sur un trait bleu ciel. Le rouge se lisait comme
+/// une faute ; un fond, lui, dépassait du texte à chaque retour à la ligne.
 private let sky = Color(red: 0.02, green: 0.42, blue: 0.72)
-private let skyWash = Color(red: 0.78, green: 0.9, blue: 1)
+private let skyLine = Color(red: 0.36, green: 0.72, blue: 0.96)
 
 /// Une conversation plein écran, dès l'ouverture de l'onglet. Le doigt monte :
 /// la réplique suivante arrive par le bas. Il part à gauche : l'histoire
@@ -164,12 +164,14 @@ struct DialogueView: View {
                         }
                     }
             }
-            Label { Text(state.hint) } icon: { Hand.glyph(.up, size: 14) }
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(paper.opacity(0.85), in: .capsule)
-                .opacity(state.hint.isEmpty ? 0 : 1)
-                .accessibilityHidden(state.hint.isEmpty)
+            // Absent, il ne garde pas sa place : elle revient aux répliques.
+            if !state.hint.isEmpty {
+                Label { Text(state.hint) } icon: { Hand.glyph(.up, size: 14) }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(paper.opacity(0.85), in: .capsule)
+                    .transition(.opacity)
+            }
         }
         .padding(.horizontal, Theme.margin)
         .padding(.bottom, 14)
@@ -261,15 +263,22 @@ private struct BubbleRow: View {
                         if let id = Int(url.lastPathComponent) { open(id) }
                         return .handled
                     })
-                if showsGloss {
-                    Text(bubble.gloss).font(.callout).opacity(0.78).fixedSize(horizontal: false, vertical: true)
-                }
-                if isLast {
-                    Button { Speaker.shared.say(bubble.text, in: .french, asked: true) } label: {
-                        Hand.glyph(.speaker, size: 20).frame(width: 44, height: 32, alignment: .leading).contentShape(.rect)
+                if showsGloss || isLast {
+                    HStack(alignment: .bottom, spacing: 4) {
+                        if showsGloss {
+                            Text(bubble.gloss).font(.callout).opacity(0.78).fixedSize(horizontal: false, vertical: true)
+                        }
+                        if isLast {
+                            Spacer(minLength: 0)
+                            Button { Speaker.shared.say(bubble.text, in: .french, asked: true) } label: {
+                                Hand.glyph(.speaker, size: 20).frame(width: 44, height: 24, alignment: .bottomTrailing)
+                                    // Petit à l'œil, large sous le doigt.
+                                    .contentShape(.rect.inset(by: -10))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(listenLabel)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(listenLabel)
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
@@ -285,7 +294,7 @@ private struct BubbleRow: View {
             if let id = segment.phrase {
                 part.link = URL(string: "reindoo://phrase/\(id)")
                 part.foregroundColor = sky
-                part.backgroundColor = skyWash
+                part.underlineStyle = Text.LineStyle(pattern: .solid, color: skyLine)
             }
             out += part
         }
