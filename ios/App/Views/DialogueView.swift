@@ -58,10 +58,25 @@ struct DialogueView: View {
         .onDisappear { Speaker.shared.stop() }
         .sensoryFeedback(.selection, trigger: state.bubbles.count)
         .sheet(isPresented: Binding(
-            get: { model.state.phrase != nil },
-            set: { if !$0 { model.send(.closePhrase) } }
+            get: { model.state.phrase != nil || model.state.isListOpen },
+            set: { if !$0 { model.send(.closeList) } }
         )) {
-            if let phrase = model.state.phrase { PhraseSheet(phrase: phrase, state: model.state) }
+            // Une seule feuille : la liste, et la tournure qu'on y touche.
+            Group {
+                if let phrase = model.state.phrase {
+                    PhraseSheet(phrase: phrase, state: model.state) {
+                        withAnimation(Self.pace) { model.send(.closePhrase) }
+                    }
+                } else {
+                    PhraseList(state: model.state) { id in
+                        withAnimation(Self.pace) { model.send(.openPhrase(id)) }
+                    }
+                }
+            }
+            .foregroundStyle(pencil)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(paper)
         }
         .accessibilityScrollAction { edge in
             switch edge {
@@ -191,24 +206,7 @@ struct DialogueView: View {
     private func recapCard(_ phrases: [DialogueViewModel.PhraseState], _ state: DialogueViewModel.State) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(state.recapTitle).font(.headline).padding(.bottom, 6)
-            ForEach(phrases) { phrase in
-                Button { model.send(.openPhrase(phrase.id)) } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(phrase.text).font(.system(.title3, design: .serif).weight(.semibold))
-                            Text(phrase.vietnamese).font(.subheadline).opacity(0.75)
-                        }
-                        .multilineTextAlignment(.leading)
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).opacity(0.4)
-                    }
-                    .padding(.vertical, 8)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("dialogue.recap.\(phrase.id)")
-                if phrase.id != phrases.last?.id { Divider().overlay(pencil.opacity(0.2)) }
-            }
+            PhraseRows(phrases: phrases, id: "dialogue.recap") { model.send(.openPhrase($0)) }
         }
         .padding(18)
         .background(paper.opacity(0.94), in: .rect(cornerRadius: 22))
@@ -217,6 +215,9 @@ struct DialogueView: View {
 
     @ToolbarContentBuilder
     private func controls(_ state: DialogueViewModel.State) -> some ToolbarContent {
+        BareToolbarItem(placement: .topBarTrailing) {
+            round("book", state.listLabel, "dialogue.list") { model.send(.openList) }
+        }
         BareToolbarItem(placement: .topBarTrailing) {
             round(state.showsGloss ? "captions.bubble.fill" : "captions.bubble", state.glossLabel, "dialogue.gloss") { move(.toggleGloss) }
         }
@@ -302,14 +303,70 @@ private struct BubbleRow: View {
     }
 }
 
+/// Les tournures, une par ligne : à la fin de l'histoire, et dans la feuille.
+private struct PhraseRows: View {
+    let phrases: [DialogueViewModel.PhraseState]
+    let id: String
+    let open: (Int) -> Void
+
+    var body: some View {
+        ForEach(phrases) { phrase in
+            Button { open(phrase.id) } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(phrase.text).font(.system(.title3, design: .serif).weight(.semibold))
+                        Text(phrase.vietnamese).font(.subheadline).opacity(0.75)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).opacity(0.4)
+                }
+                .padding(.vertical, 8)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("\(id).\(phrase.id)")
+            if phrase.id != phrases.last?.id { Divider().overlay(pencil.opacity(0.2)) }
+        }
+    }
+}
+
+/// Les tournures de l'histoire, ouvertes d'un bouton : on l'a lue, on a
+/// oublié, on vient seulement vérifier.
+private struct PhraseList: View {
+    let state: DialogueViewModel.State
+    let open: (Int) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(state.listLabel).font(.title3.weight(.bold))
+                Text(state.storyTitle).font(.system(.subheadline, design: .serif)).opacity(0.7).padding(.bottom, 8)
+                PhraseRows(phrases: state.phrases, id: "dialogue.list", open: open)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Theme.margin).padding(.top, 10)
+        }
+    }
+}
+
 /// La tournure touchée : son sens dans les deux langues, son piège, un exemple.
 private struct PhraseSheet: View {
     let phrase: DialogueViewModel.PhraseState
     let state: DialogueViewModel.State
+    let back: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if state.isListOpen {
+                    Button(action: back) {
+                        Label(state.listLabel, systemImage: "chevron.left").font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("dialogue.list.back")
+                }
                 HStack(alignment: .top) {
                     Text(phrase.text).font(.system(.title, design: .serif).weight(.bold)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
@@ -339,10 +396,6 @@ private struct PhraseSheet: View {
             }
             .padding(Theme.margin).padding(.top, 10)
         }
-        .foregroundStyle(pencil)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(paper)
         .accessibilityIdentifier("dialogue.phrase")
     }
 

@@ -120,6 +120,22 @@ struct DialogueTests {
         #expect(try app.state("phrase", as: [String: Any].self) == nil, "une tournure inconnue n'ouvre rien")
     }
 
+    @Test func thePhrasesOpenFromAnywhereWithoutLosingThePlace() throws {
+        let app = try open()
+        try app.do("advance")
+        try app.do("openList")
+        #expect(try app.state("isListOpen") == true)
+        #expect(try app.state("phrases", as: [[String: Any]].self)?.count == Dialogue.all[0].phrases.count)
+        try app.do("openPhrase", #"{"id":1}"#)
+        #expect(try app.state("phrase.text") == Dialogue.all[0].phrases[1].fr)
+        try app.do("closePhrase")
+        #expect(try app.state("isListOpen") == true, "fermer une tournure rend la liste")
+        try app.do("closeList")
+        #expect(try app.state("isListOpen") == false)
+        #expect(try bubbles(app).count == 2, "l'histoire n'a pas bougé")
+        #expect(try app.state("recap", as: [[String: Any]].self) == nil)
+    }
+
     @Test func theTranslationFollowsTheInterfaceAndCanBeHidden() throws {
         let line = Dialogue.all[0].lines[0]
         #expect(try open().state("bubbles.0.gloss") == line.vi)

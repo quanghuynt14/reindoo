@@ -20,6 +20,11 @@ public final class DialogueViewModel: Introspectable {
         public var lineCount = 0
         /// Les tournures de l'histoire, une fois la dernière réplique lue.
         public var recap: [PhraseState]?
+        /// Toutes les tournures de l'histoire, pour les revoir sans la relire.
+        public var phrases: [PhraseState] = []
+        /// Leur liste est ouverte par-dessus l'histoire.
+        public var isListOpen = false
+        public var listLabel = ""
         /// Celle qu'on a touchée, ouverte par-dessus l'histoire.
         public var phrase: PhraseState?
         /// La traduction sous chaque réplique.
@@ -71,7 +76,11 @@ public final class DialogueViewModel: Introspectable {
         case skip
         /// L'histoire d'avant, à la réplique où on l'avait quittée.
         case previous
+        /// Les tournures de l'histoire, tout de suite. La place ne bouge pas.
+        case openList
+        case closeList
         case openPhrase(Int)
+        /// Rend la liste, si c'est d'elle qu'on venait.
         case closePhrase
         case toggleGloss
     }
@@ -100,6 +109,7 @@ public final class DialogueViewModel: Introspectable {
         state.listenLabel = copy.listen
         state.closeLabel = copy.close
         state.recapTitle = copy.dialogueRecap
+        state.listLabel = copy.dialogueList
         state.exampleTitle = copy.dialogueExample
         state.showsGloss = (try? user.setting(Self.glossSetting)) != "off"
         if let saved = try? user.setting(Self.storySetting),
@@ -133,6 +143,13 @@ public final class DialogueViewModel: Introspectable {
             guard index > 0 else { return }
             go(to: index - 1)
             step = left[stories[index].id] ?? 1
+        case .openList:
+            state.isListOpen = true
+            return
+        case .closeList:
+            state.isListOpen = false
+            state.phrase = nil
+            return
         case .openPhrase(let id):
             guard stories[index].phrases.indices.contains(id) else { return }
             state.phrase = phrase(id)
@@ -160,6 +177,8 @@ public final class DialogueViewModel: Introspectable {
         let story = stories[index]
         let isRecap = step > story.lines.count
         state.phrase = nil
+        state.isListOpen = false
+        state.phrases = story.phrases.indices.map(phrase)
         state.id = story.id
         state.storyTitle = story.title
         state.storyGloss = gloss(story.vi, story.en)
@@ -171,7 +190,7 @@ public final class DialogueViewModel: Introspectable {
                 text: line.fr, gloss: gloss(line.vi, line.en), segments: Self.segments(of: line, in: story)
             )
         }
-        state.recap = isRecap ? story.phrases.indices.map(phrase) : nil
+        state.recap = isRecap ? state.phrases : nil
         state.glossLabel = state.showsGloss ? copy.dialogueHideGloss : copy.dialogueShowGloss
         state.hint = isRecap ? copy.dialogueNextStory : step == 1 ? copy.dialogueHint : ""
     }
@@ -212,7 +231,7 @@ public final class DialogueViewModel: Introspectable {
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
     public var nodeActions: [(name: String, input: String)] {
-        [("appear", ""), ("advance", ""), ("rewind", ""), ("skip", ""), ("previous", ""), ("openPhrase", "{id}"), ("closePhrase", ""), ("toggleGloss", "")]
+        [("appear", ""), ("advance", ""), ("rewind", ""), ("skip", ""), ("previous", ""), ("openList", ""), ("closeList", ""), ("openPhrase", "{id}"), ("closePhrase", ""), ("toggleGloss", "")]
     }
 
     public func perform(_ action: String, input: Data?) throws -> Bool {
@@ -222,6 +241,8 @@ public final class DialogueViewModel: Introspectable {
         case "rewind": send(.rewind)
         case "skip": send(.skip)
         case "previous": send(.previous)
+        case "openList": send(.openList)
+        case "closeList": send(.closeList)
         case "openPhrase": send(.openPhrase(try Input.decode(Input.Number.self, input, action: action, expected: "{id}").id))
         case "closePhrase": send(.closePhrase)
         case "toggleGloss": send(.toggleGloss)

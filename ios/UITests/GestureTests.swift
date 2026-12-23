@@ -121,6 +121,19 @@ final class GestureTests: XCTestCase {
         snap("dialogue-3-moving")
         sleep(1)
         snap("dialogue-3")
+        // Les tournures, sans aller au bout, et la place est gardée.
+        app.buttons["dialogue.list"].tap()
+        let row = app.buttons["dialogue.list.0"]
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "le livre ouvre les tournures")
+        snap("dialogue-list")
+        row.tap()
+        let back = app.buttons["dialogue.list.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 3))
+        snap("dialogue-list-phrase")
+        back.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "la tournure rend la liste")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 3))
         app.swipeLeft()
         XCTAssertTrue(app.staticTexts["Cinq minutes"].waitForExistence(timeout: 3), "à gauche, l'histoire suivante")
         XCTAssertFalse(first.exists)
