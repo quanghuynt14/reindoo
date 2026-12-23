@@ -130,7 +130,10 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'prends la lampe'")).firstMatch.exists, "là où on l'avait laissée")
         app.swipeLeft()
         XCTAssertTrue(app.staticTexts["Cinq minutes"].waitForExistence(timeout: 3))
-        for _ in 0..<10 { app.swipeUp() }
+        for _ in 0..<5 { app.swipeUp() }
+        sleep(1)
+        snap("dialogue-6")
+        for _ in 0..<5 { app.swipeUp() }
         let recap = app.buttons["dialogue.recap.0"]
         XCTAssertTrue(recap.waitForExistence(timeout: 3), "après la dernière réplique, les tournures")
         snap("dialogue-recap")
