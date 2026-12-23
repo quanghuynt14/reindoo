@@ -397,20 +397,10 @@ jobs:
           shoot() { name=$1; shift; run "$@"; xcrun simctl io "$device" screenshot "store/$dir/$name.png"; }
           dir=vi; ui=vi; locale=vi_VN; mkdir -p store/vi
           xcrun simctl install "$device" "$app"
-          for word in maison heureux parapluie journey happy; do run -open "$word"; done
+          for word in maison heureux bread share guy; do run -open "$word"; done
           shoot history       -tab history
-          shoot both-table    -query table
-          shoot both-restau   -query restaurant
-          shoot both-import   -query important
-          shoot both-animal   -query animal
-          shoot en-went       -open went
-          shoot en-children   -open children
-          shoot en-journey    -open journey
-          shoot en-happy      -open happy
-          shoot en-weather    -open weather
-          shoot en-friend     -open friend
+          for word in bread lake comes doorbell office gay rich course; do shoot en-$word -open $word; done
           shoot reel-en       -tab review -scene paper-garden -do reveal
-          shoot reel-en-pines -tab review -scene snow-pines -do reveal
           sips -g pixelWidth -g pixelHeight store/vi/history.png
       - uses: actions/upload-artifact@v4
         with:
