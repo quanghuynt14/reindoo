@@ -395,20 +395,30 @@ jobs:
             sleep 5
           }
           shoot() { name=$1; shift; run "$@"; xcrun simctl io "$device" screenshot "store/$dir/$name.png"; }
-          for pair in en-US:en:en_US vi:vi:vi_VN fr-FR:fr:fr_FR; do
-            IFS=: read -r dir ui locale <<< "$pair"
-            mkdir -p "store/$dir"
-            # Un historique neuf par langue, rempli par de vraies recherches.
-            xcrun simctl uninstall "$device" com.reindoo.app 2>/dev/null || true
-            xcrun simctl install "$device" "$app"
-            for word in bonjour went maison heureux thought prendre; do run -open "$word"; done
-            shoot 1-entry   -open allions
-            shoot 2-search  -query mang
-            shoot 3-reel    -tab review -scene aurora-snow
-            shoot 4-meaning -tab review -scene snow-pines -do reveal
-            shoot 5-history -tab history
-          done
-          sips -g pixelWidth -g pixelHeight store/en-US/1-entry.png
+          dir=vi; ui=vi; locale=vi_VN; mkdir -p store/vi
+          xcrun simctl install "$device" "$app"
+          for word in dépaysement maison heureux prendre parapluie manquer; do run -open "$word"; done
+          shoot reel-guess    -tab review -scene aurora-snow -revealAfter 60
+          shoot reel-aurora   -tab review -scene aurora-snow -do reveal
+          shoot reel-pines    -tab review -scene snow-pines -do reveal
+          shoot reel-garden   -tab review -scene paper-garden -do reveal
+          shoot history       -tab history
+          shoot entry-manquer -open manquer
+          shoot entry-allions -open allions
+          shoot entry-chez    -open chez
+          shoot entry-maison  -open maison
+          shoot entry-nho     -language vietnamese -open "nhớ"
+          shoot search-ecole  -language french -query ecole
+          shoot search-boul   -language french -query boul
+          shoot story-0       -tab dialogue
+          shoot story-2       -tab dialogue -do advance,advance
+          shoot story-5       -tab dialogue -do advance,advance,advance,advance,advance
+          shoot story-list    -tab dialogue -do advance,advance,openList
+          shoot story-phrase  -tab dialogue -do openPhrase -doInput '{"id":0}'
+          shoot story-next    -tab dialogue -do skip,advance,advance,advance
+          shoot story-third   -tab dialogue -do skip,skip,advance,advance,advance
+          shoot story-fourth  -tab dialogue -do skip,skip,skip,advance,advance,advance
+          sips -g pixelWidth -g pixelHeight store/vi/history.png
       - uses: actions/upload-artifact@v4
         with:
           name: store-screenshots
