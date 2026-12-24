@@ -908,7 +908,6 @@ import Testing
         let tabs: [[String: Any]] = try #require(try app.appState("tabs"))
         #expect(tabs.compactMap { $0["label"] as? String } == [copy.tabSearch, copy.tabReview, copy.tabDialogue, copy.tabHistory])
         #expect(try app.state("prompt") == copy.searchPrompt(.french))
-        #expect(try app.state("recentsTitle") == copy.recents)
         let greeting: String = try #require(try Harness(ui: ui).state("greeting"))
         #expect(Greeting.pool(.morning, edition: .reindoo).map { $0.text(ui) }.contains(greeting))
 

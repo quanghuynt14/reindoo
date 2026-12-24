@@ -98,7 +98,6 @@ public struct Copy: Equatable, Sendable {
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
-    public var recents: String { pick("Recent", "Récents", "Gần đây") }
     public var clearField: String { pick("Clear", "Effacer", "Xoá") }
 
     // MARK: Une entrée

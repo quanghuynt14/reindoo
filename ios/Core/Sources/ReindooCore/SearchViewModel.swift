@@ -31,7 +31,6 @@ public final class SearchViewModel: Introspectable {
         public var completions: [Row] = []
         /// Les derniers mots vus, douze au plus. Montrés quand le champ est vide.
         public var recents: [Row] = []
-        public var recentsTitle = ""
         /// Ce que dit l'app, sous le logo, tant qu'on n'a rien cherché.
         public var greeting: String?
         /// Cette ligne s'explique : on peut la toucher.
@@ -138,7 +137,6 @@ public final class SearchViewModel: Introspectable {
         self.languages = languages
         self.edition = edition
         self.open = open
-        state.recentsTitle = copy.recents
         state.clearLabel = copy.clearField
         state.listenLabel = copy.listen
         state.settingsTitle = copy.dictionarySettings

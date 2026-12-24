@@ -15,11 +15,9 @@ struct SearchView: View {
                 ForEach(state.completions, id: \.self) { row in
                     SearchRow(row: row) { model.send(.open(row.word, row.language)) }
                 }
-            } else if !state.recents.isEmpty {
-                Section(state.recentsTitle) {
-                    ForEach(state.recents, id: \.self) { row in
-                        SearchRow(row: row) { model.send(.open(row.word, row.language)) }
-                    }
+            } else {
+                ForEach(state.recents, id: \.self) { row in
+                    SearchRow(row: row) { model.send(.open(row.word, row.language)) }
                 }
             }
         }
