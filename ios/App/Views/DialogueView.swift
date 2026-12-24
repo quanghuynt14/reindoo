@@ -154,6 +154,8 @@ struct DialogueView: View {
                 }
             }
             .onEnded { value in
+                // Le suivant peut partir du même point : il ne doit rien garder.
+                defer { grip = Grip() }
                 guard !grip.opened else { return }
                 // L'anneau bien entamé puis lâché : on a renoncé à la liste, on
                 // n'a pas demandé la réplique d'avant.
