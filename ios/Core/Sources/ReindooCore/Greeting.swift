@@ -20,11 +20,14 @@ struct Greeting: Equatable, Sendable {
     let english: String
     let french: String
     let vietnamese: String
+    /// L'explication à ouvrir d'un toucher, pour les lignes qui apprennent un fait.
+    let note: String?
 
-    init(_ english: String, _ french: String, _ vietnamese: String) {
+    init(_ english: String, _ french: String, _ vietnamese: String, note: String? = nil) {
         self.english = english
         self.french = french
         self.vietnamese = vietnamese
+        self.note = note
     }
 
     func text(_ ui: UILanguage) -> String {
@@ -60,7 +63,7 @@ struct Greeting: Equatable, Sendable {
         ]
         case .noon: [
             Greeting("It's lunchtime. The entry for « noodle » is getting crowded.", "C'est l'heure du déjeuner. Il y a foule à la page du mot « nouille ».", "Trưa rồi. Trang có chữ « bún » đang đông khách."),
-            Greeting("French « déjeuner », lunch, first meant to stop fasting. Sounds reasonable.", "« Déjeuner », à l'origine, c'est cesser de jeûner. Cela me paraît raisonnable.", "« Déjeuner », bữa trưa, gốc là thôi nhịn đói. Rất hợp lý."),
+            Greeting("French « déjeuner », lunch, first meant to stop fasting. Sounds reasonable.", "« Déjeuner », à l'origine, c'est cesser de jeûner. Cela me paraît raisonnable.", "« Déjeuner », bữa trưa, gốc là thôi nhịn đói. Rất hợp lý.", note: "dejeuner"),
             Greeting("Have your lunch first. A dictionary is just as good cold.", "Déjeunez d'abord. Un dictionnaire, c'est aussi bon froid.", "Bạn ăn trưa trước đi. Từ điển để nguội vẫn ngon."),
             Greeting("Around noon even shadows curl up for a rest.", "Vers midi, même les ombres se font petites pour la sieste.", "Buổi trưa, đến cái bóng cũng co lại tìm chỗ nghỉ."),
             Greeting("What to have for lunch? No dictionary has ever solved that one.", "Que manger ce midi ? Aucun dictionnaire n'a jamais su répondre.", "Trưa nay ăn gì, câu đó từ điển nào cũng chịu."),
@@ -73,7 +76,7 @@ struct Greeting: Equatable, Sendable {
             Greeting("By afternoon every letter wants to lie down. The tilde already has.", "L'après-midi, toutes les lettres veulent s'allonger. Le tilde l'a déjà fait.", "Tầm chiều, chữ nào cũng muốn nằm. Dấu ngã nằm trước rồi."),
             Greeting("Afternoons suit words in no hurry, like « meander ».", "L'après-midi va bien aux mots sans hâte, comme « flâner ».", "Chiều là giờ của mấy từ không vội, như « thong thả », « la cà »."),
             Greeting("If I had a balcony, I'd spend this afternoon on it, looking thoughtful.", "Si j'avais un balcon, j'y passerais l'après-midi, l'air pensif.", "Chiều thế này mà có cái ban công để đứng nghĩ ngợi thì hay."),
-            Greeting("In Vietnamese, « chiều » is afternoon and also to indulge. Ask away.", "En vietnamien, « chiều » veut dire après-midi, et aussi gâter. Demandez donc.", "« Chiều » cũng là chiều chuộng. Bạn muốn tra gì cũng được chiều."),
+            Greeting("In Vietnamese, « chiều » is afternoon and also to indulge. Ask away.", "En vietnamien, « chiều » veut dire après-midi, et aussi gâter. Demandez donc.", "« Chiều » cũng là chiều chuộng. Bạn muốn tra gì cũng được chiều.", note: "chieu"),
             Greeting("Mornings I'm sharp, evenings I'm deep. Afternoons I'm here.", "Le matin je suis vif, le soir je suis profond. L'après-midi, je suis là.", "Sáng thì tôi sắc sảo, tối thì tôi sâu sắc. Chiều thì tôi ở đây."),
         ]
         case .evening: [
@@ -90,7 +93,7 @@ struct Greeting: Equatable, Sendable {
         case .night: [
             Greeting("When you're tired of counting sheep, there are always words.", "Quand on est las de compter les moutons, il reste les mots.", "Đếm cừu chán rồi thì đếm từ."),
             Greeting("At this time of night, only the dictionary is still open.", "À cette heure de la nuit, il n'y a plus que le dictionnaire d'ouvert.", "Đêm thế này, chỉ còn từ điển là mở cửa."),
-            Greeting("A sleepless night is a white night, in French and in Vietnamese.", "Une nuit blanche est blanche en vietnamien aussi.", "Thức trắng đêm, người Pháp cũng gọi là đêm trắng."),
+            Greeting("A sleepless night is a white night, in French and in Vietnamese.", "Une nuit blanche est blanche en vietnamien aussi.", "Thức trắng đêm, người Pháp cũng gọi là đêm trắng.", note: "blanche"),
             Greeting("At this hour it's just you, me and a question mark that can't sleep.", "À cette heure, il n'y a plus que vous, moi et un point d'interrogation.", "Giờ này chỉ còn bạn, tôi và một dấu hỏi chưa ngủ."),
             Greeting("Nobody needs a reason to look up a word at night. I won't ask.", "Un mot cherché la nuit se passe d'explication. Je ne demande rien.", "Tra từ giữa đêm thì không cần lý do. Không ai hỏi đâu."),
             Greeting("On a night this quiet, even turning a page calls for tiptoes.", "Par une nuit si calme, on tourne les pages sur la pointe des pieds.", "Đêm yên thế này, lật trang cũng phải rón rén."),
@@ -137,37 +140,37 @@ struct Greeting: Equatable, Sendable {
 
     /// Chaque ligne dit une chose vraie : la vérifier avant d'en ajouter une.
     static let betweenLanguages: [Greeting] = [
-        Greeting("« Pain » hurts in English. In French you can eat it.", "« Pain » fait mal en anglais. En français, il se mange.", "« Pain » tiếng Anh thì đau, tiếng Pháp thì ăn được."),
-        Greeting("Stood up? In Vietnam you've been sent up a tree. In France, left a rabbit.", "En France, on vous pose un lapin. Au Vietnam, on vous envoie dans un arbre.", "Người Việt cho nhau leo cây. Người Pháp thì đặt một con thỏ."),
-        Greeting("In heavy rain, English drops cats and dogs. French drops ropes.", "Quand il pleut fort, l'anglais lâche chiens et chats, le français des cordes.", "Mưa to, trời Anh rơi chó mèo, trời Pháp rơi dây thừng."),
-        Greeting("To say 97, the French go four times twenty, plus seventeen.", "Pour dire 97, en France, on compte quatre fois vingt, plus dix-sept.", "Để nói 97, người Pháp lấy bốn lần hai mươi cộng mười bảy."),
-        Greeting("An English « library » lends you books. A French « librairie » sells them.", "La « library » anglaise prête des livres. La « librairie » préfère les vendre.", "« Library » Anh cho mượn sách, « librairie » Pháp thì bán."),
-        Greeting("English waits for pigs to fly, French for hens to grow teeth. Any day now.", "Jamais ? En français, les poules ont des dents. En anglais, les cochons volent.", "Ta đợi chạch đẻ ngọn đa, người Pháp đợi gà mọc răng. Còn lâu."),
-        Greeting("« Oiseau », the French bird, has swallowed a, e, i, o and u.", "L'« oiseau » a avalé cinq voyelles : a, e, i, o, u. Il vole quand même.", "« Oiseau » là con chim nuốt đủ năm nguyên âm a, e, i, o, u."),
-        Greeting("« Queue » sounds just like the letter Q. The other four are waiting in line.", "L'anglais « queue » se dit comme la lettre Q. Les quatre autres font la queue.", "Tiếng Anh đọc « queue » y như chữ Q. Bốn chữ sau đứng xếp hàng."),
-        Greeting("« Le livre » is a book. « La livre » is a pound. Mind your articles.", "« Le livre » se lit, « la livre » se pèse. Tout tient à l'article.", "Đổi « le » thành « la », quyển « livre » hóa thành nửa cân."),
-        Greeting("English « attend » means you're there. French « attendre », you're waiting.", "« Attend » en anglais, on y est. « Attendre » en français, pas encore.", "« Attend » Anh là đến dự, « attendre » Pháp là chờ. Dễ lỡ hẹn."),
-        Greeting("French ducks say « coin coin », English ones « quack ». They seem to manage.", "Le canard anglais dit « quack », le français « coin coin ». Ils s'arrangent.", "Vịt Việt kêu cạp cạp, vịt Pháp « coin coin ». Chắc vẫn hiểu nhau."),
-        Greeting("In French, « avocat » is an avocado or a lawyer. Order carefully.", "« Avocat » : l'un plaide, l'autre se mange. Commandez avec soin.", "Ở Pháp, quả bơ và luật sư cùng tên « avocat ». Gọi món cho kỹ."),
-        Greeting("The French call a potato an apple of the earth. Best not to bite one.", "« Pomme de terre » : le vietnamien n'y voit aucune pomme, et l'anglais non plus.", "Khoai tây, người Pháp gọi là táo của đất. Đừng cắn thử."),
-        Greeting("« Beefsteak » became French « bifteck », then « bít tết ». Still tender.", "« Beefsteak », puis « bifteck », puis « bít tết » au Vietnam. Toujours tendre.", "« Bít tết » từ Anh ghé Pháp rồi mới sang ta. Đi xa mà vẫn mềm."),
-        Greeting("« Dandelion » comes from « dent de lion », lion's tooth. Such a gentle flower.", "L'anglais « dandelion » vient de « dent de lion ». Une fleur si douce, pourtant.", "Bồ công anh, « dandelion », gốc là răng sư tử. Hoa hiền thế mà."),
-        Greeting("In Vietnamese, sky and leaves are both « xanh ». English makes you choose.", "En vietnamien, le ciel et les feuilles sont « xanh ». Bleu ou vert, on devine.", "Trời xanh, lá xanh. Tiếng Anh cứ bắt chọn « blue » hay « green »."),
-        Greeting("English says « you » to everyone. Vietnamese needs to know your age first.", "L'anglais dit « you » à tous. Le vietnamien demande d'abord votre âge.", "Tiếng Anh gọi ai cũng « you ». Tiếng Việt phải hỏi tuổi trước đã."),
-        Greeting("The hat in « forêt » keeps the place of a lost s. English « forest » kept it.", "Le chapeau de « forêt » garde la place d'un s parti. L'anglais l'a gardé.", "« Forêt » đội mũ để nhớ chữ s đã mất. « Forest » thì vẫn còn."),
-        Greeting("In French, to overcomplicate is to look for noon at two in the afternoon.", "« Chercher midi à quatorze heures » : à treize heures, c'était encore permis.", "Ai hay làm rắc rối, người Pháp bảo là tìm buổi trưa lúc 14 giờ."),
-        Greeting("When baffled, the English say it's Greek. The French say it's Chinese.", "Quand on n'y comprend rien, c'est du chinois. Pour les Anglais, c'est du grec.", "Không hiểu gì, Anh đổ cho tiếng Hy Lạp, Pháp đổ cho tiếng Trung."),
-        Greeting("Easy things are a piece of cake in English. In Vietnamese, they're candy.", "Quand c'est facile, c'est du gâteau. En vietnamien, c'est un bonbon.", "Việc dễ, người Việt ví như ăn kẹo, người Anh ví như ăn bánh."),
-        Greeting("Slipping away unseen is « French leave » in English. The French say English.", "On file à l'anglaise. Les Anglais, eux, appellent cela « French leave ».", "Lẻn về không chào: Anh bảo kiểu Pháp, Pháp bảo kiểu Anh."),
-        Greeting("Vietnamese has « lúa », « thóc », « gạo », « cơm ». English says « rice ».", "« Lúa », « thóc », « gạo », « cơm ». En français, tout cela, c'est du riz.", "Lúa, thóc, gạo, cơm. Tiếng Anh gọi hết là « rice »."),
-        Greeting("« Window » began as « wind eye ». Whoever named it was having a good day.", "L'anglais « window » vient de « l'œil du vent ». Bien trouvé.", "« Window » gốc là « mắt của gió ». Ai đặt tên mà khéo thế."),
-        Greeting("The French for « walkie-talkie » is « talkie-walkie ». It still works.", "L'anglais dit « walkie-talkie », le français « talkie-walkie ». On s'entend.", "Bộ đàm, Anh gọi « walkie-talkie », Pháp gọi « talkie-walkie »."),
-        Greeting("The French call two weeks fifteen days. I've counted again.", "Deux semaines, en français, font « quinze jours ». J'ai recompté.", "Người Pháp gọi hai tuần là mười lăm ngày. Tôi đếm lại rồi."),
-        Greeting("« Poisson » is French for fish. Lose one s and it's « poison ».", "« Poisson », « poison » : au restaurant, vérifiez bien les deux s.", "« Poisson » tiếng Pháp là cá. Rơi một chữ s là thành thuốc độc."),
-        Greeting("« Chauve-souris », French for bat, reads as « bald mouse ». No complaints yet.", "La « chauve-souris » n'est ni chauve ni souris. Elle ne s'est jamais plainte.", "Con dơi, người Pháp gọi là chuột hói. Nó chưa thấy phàn nàn."),
-        Greeting("The perfect reply, once you've left. The French call it staircase wit.", "« L'esprit de l'escalier » : ma meilleure repartie m'attend toujours en bas.", "Ra về mới nghĩ ra câu đáp, Pháp gọi là « trí khôn cầu thang »."),
-        Greeting("Ask for a « crayon ». In English you get wax, in French a pencil.", "Demandez un « crayon » : un Anglais tend de la cire, un Français une mine.", "Mượn « crayon », người Anh đưa bút sáp, người Pháp đưa bút chì."),
-        Greeting("There's a Latin seven hiding in « September », the ninth month. I don't ask.", "Il y a « sept » dans « septembre », le neuvième mois. Je n'ai rien dit.", "« September » gốc là số bảy, mà lại là tháng chín. Tôi chịu."),
-        Greeting("The word « short » is longer than the word « long ». In French too.", "Le mot « court » est plus long que le mot « long ». En anglais aussi.", "Chữ « ngắn » dài hơn chữ « dài ». Tiếng Anh, tiếng Pháp cũng vậy."),
+        Greeting("« Pain » hurts in English. In French you can eat it.", "« Pain » fait mal en anglais. En français, il se mange.", "« Pain » tiếng Anh thì đau, tiếng Pháp thì ăn được.", note: "pain"),
+        Greeting("Stood up? In Vietnam you've been sent up a tree. In France, left a rabbit.", "En France, on vous pose un lapin. Au Vietnam, on vous envoie dans un arbre.", "Người Việt cho nhau leo cây. Người Pháp thì đặt một con thỏ.", note: "lapin"),
+        Greeting("In heavy rain, English drops cats and dogs. French drops ropes.", "Quand il pleut fort, l'anglais lâche chiens et chats, le français des cordes.", "Mưa to, trời Anh rơi chó mèo, trời Pháp rơi dây thừng.", note: "pluie"),
+        Greeting("To say 97, the French go four times twenty, plus seventeen.", "Pour dire 97, en France, on compte quatre fois vingt, plus dix-sept.", "Để nói 97, người Pháp lấy bốn lần hai mươi cộng mười bảy.", note: "97"),
+        Greeting("An English « library » lends you books. A French « librairie » sells them.", "La « library » anglaise prête des livres. La « librairie » préfère les vendre.", "« Library » Anh cho mượn sách, « librairie » Pháp thì bán.", note: "library"),
+        Greeting("English waits for pigs to fly, French for hens to grow teeth. Any day now.", "Jamais ? En français, les poules ont des dents. En anglais, les cochons volent.", "Ta đợi chạch đẻ ngọn đa, người Pháp đợi gà mọc răng. Còn lâu.", note: "poules"),
+        Greeting("« Oiseau », the French bird, has swallowed a, e, i, o and u.", "L'« oiseau » a avalé cinq voyelles : a, e, i, o, u. Il vole quand même.", "« Oiseau » là con chim nuốt đủ năm nguyên âm a, e, i, o, u.", note: "oiseau"),
+        Greeting("« Queue » sounds just like the letter Q. The other four are waiting in line.", "L'anglais « queue » se dit comme la lettre Q. Les quatre autres font la queue.", "Tiếng Anh đọc « queue » y như chữ Q. Bốn chữ sau đứng xếp hàng.", note: "queue"),
+        Greeting("« Le livre » is a book. « La livre » is a pound. Mind your articles.", "« Le livre » se lit, « la livre » se pèse. Tout tient à l'article.", "Đổi « le » thành « la », quyển « livre » hóa thành nửa cân.", note: "livre"),
+        Greeting("English « attend » means you're there. French « attendre », you're waiting.", "« Attend » en anglais, on y est. « Attendre » en français, pas encore.", "« Attend » Anh là đến dự, « attendre » Pháp là chờ. Dễ lỡ hẹn.", note: "attend"),
+        Greeting("French ducks say « coin coin », English ones « quack ». They seem to manage.", "Le canard anglais dit « quack », le français « coin coin ». Ils s'arrangent.", "Vịt Việt kêu cạp cạp, vịt Pháp « coin coin ». Chắc vẫn hiểu nhau.", note: "canard"),
+        Greeting("In French, « avocat » is an avocado or a lawyer. Order carefully.", "« Avocat » : l'un plaide, l'autre se mange. Commandez avec soin.", "Ở Pháp, quả bơ và luật sư cùng tên « avocat ». Gọi món cho kỹ.", note: "avocat"),
+        Greeting("The French call a potato an apple of the earth. Best not to bite one.", "« Pomme de terre » : le vietnamien n'y voit aucune pomme, et l'anglais non plus.", "Khoai tây, người Pháp gọi là táo của đất. Đừng cắn thử.", note: "patate"),
+        Greeting("« Beefsteak » became French « bifteck », then « bít tết ». Still tender.", "« Beefsteak », puis « bifteck », puis « bít tết » au Vietnam. Toujours tendre.", "« Bít tết » từ Anh ghé Pháp rồi mới sang ta. Đi xa mà vẫn mềm.", note: "bifteck"),
+        Greeting("« Dandelion » comes from « dent de lion », lion's tooth. Such a gentle flower.", "L'anglais « dandelion » vient de « dent de lion ». Une fleur si douce, pourtant.", "Bồ công anh, « dandelion », gốc là răng sư tử. Hoa hiền thế mà.", note: "dandelion"),
+        Greeting("In Vietnamese, sky and leaves are both « xanh ». English makes you choose.", "En vietnamien, le ciel et les feuilles sont « xanh ». Bleu ou vert, on devine.", "Trời xanh, lá xanh. Tiếng Anh cứ bắt chọn « blue » hay « green ».", note: "xanh"),
+        Greeting("English says « you » to everyone. Vietnamese needs to know your age first.", "L'anglais dit « you » à tous. Le vietnamien demande d'abord votre âge.", "Tiếng Anh gọi ai cũng « you ». Tiếng Việt phải hỏi tuổi trước đã.", note: "you"),
+        Greeting("The hat in « forêt » keeps the place of a lost s. English « forest » kept it.", "Le chapeau de « forêt » garde la place d'un s parti. L'anglais l'a gardé.", "« Forêt » đội mũ để nhớ chữ s đã mất. « Forest » thì vẫn còn.", note: "foret"),
+        Greeting("In French, to overcomplicate is to look for noon at two in the afternoon.", "« Chercher midi à quatorze heures » : à treize heures, c'était encore permis.", "Ai hay làm rắc rối, người Pháp bảo là tìm buổi trưa lúc 14 giờ.", note: "midi"),
+        Greeting("When baffled, the English say it's Greek. The French say it's Chinese.", "Quand on n'y comprend rien, c'est du chinois. Pour les Anglais, c'est du grec.", "Không hiểu gì, Anh đổ cho tiếng Hy Lạp, Pháp đổ cho tiếng Trung.", note: "grec"),
+        Greeting("Easy things are a piece of cake in English. In Vietnamese, they're candy.", "Quand c'est facile, c'est du gâteau. En vietnamien, c'est un bonbon.", "Việc dễ, người Việt ví như ăn kẹo, người Anh ví như ăn bánh.", note: "gateau"),
+        Greeting("Slipping away unseen is « French leave » in English. The French say English.", "On file à l'anglaise. Les Anglais, eux, appellent cela « French leave ».", "Lẻn về không chào: Anh bảo kiểu Pháp, Pháp bảo kiểu Anh.", note: "anglaise"),
+        Greeting("Vietnamese has « lúa », « thóc », « gạo », « cơm ». English says « rice ».", "« Lúa », « thóc », « gạo », « cơm ». En français, tout cela, c'est du riz.", "Lúa, thóc, gạo, cơm. Tiếng Anh gọi hết là « rice ».", note: "riz"),
+        Greeting("« Window » began as « wind eye ». Whoever named it was having a good day.", "L'anglais « window » vient de « l'œil du vent ». Bien trouvé.", "« Window » gốc là « mắt của gió ». Ai đặt tên mà khéo thế.", note: "window"),
+        Greeting("The French for « walkie-talkie » is « talkie-walkie ». It still works.", "L'anglais dit « walkie-talkie », le français « talkie-walkie ». On s'entend.", "Bộ đàm, Anh gọi « walkie-talkie », Pháp gọi « talkie-walkie ».", note: "talkie"),
+        Greeting("The French call two weeks fifteen days. I've counted again.", "Deux semaines, en français, font « quinze jours ». J'ai recompté.", "Người Pháp gọi hai tuần là mười lăm ngày. Tôi đếm lại rồi.", note: "quinze"),
+        Greeting("« Poisson » is French for fish. Lose one s and it's « poison ».", "« Poisson », « poison » : au restaurant, vérifiez bien les deux s.", "« Poisson » tiếng Pháp là cá. Rơi một chữ s là thành thuốc độc.", note: "poisson"),
+        Greeting("« Chauve-souris », French for bat, reads as « bald mouse ». No complaints yet.", "La « chauve-souris » n'est ni chauve ni souris. Elle ne s'est jamais plainte.", "Con dơi, người Pháp gọi là chuột hói. Nó chưa thấy phàn nàn.", note: "chauve"),
+        Greeting("The perfect reply, once you've left. The French call it staircase wit.", "« L'esprit de l'escalier » : ma meilleure repartie m'attend toujours en bas.", "Ra về mới nghĩ ra câu đáp, Pháp gọi là « trí khôn cầu thang ».", note: "escalier"),
+        Greeting("Ask for a « crayon ». In English you get wax, in French a pencil.", "Demandez un « crayon » : un Anglais tend de la cire, un Français une mine.", "Mượn « crayon », người Anh đưa bút sáp, người Pháp đưa bút chì.", note: "crayon"),
+        Greeting("There's a Latin seven hiding in « September », the ninth month. I don't ask.", "Il y a « sept » dans « septembre », le neuvième mois. Je n'ai rien dit.", "« September » gốc là số bảy, mà lại là tháng chín. Tôi chịu.", note: "sept"),
+        Greeting("The word « short » is longer than the word « long ». In French too.", "Le mot « court » est plus long que le mot « long ». En anglais aussi.", "Chữ « ngắn » dài hơn chữ « dài ». Tiếng Anh, tiếng Pháp cũng vậy.", note: "court"),
     ]
 }

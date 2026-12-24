@@ -931,7 +931,7 @@ import Testing
 @Suite struct Protocol {
     @Test func unknownActionsAreRefusedAndTheAvailableOnesListed() throws {
         let app = try Harness()
-        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "returned", "setFieldActive", "selectTab", "back"])) {
+        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "returned", "setFieldActive", "explain", "closeExplanation", "openPoint", "selectTab", "back"])) {
             try app.do("toggleStar")
         }
         #expect(throws: IntrospectionError.badInput(action: "setQuery", expected: "{text}")) {
@@ -1017,6 +1017,46 @@ import Testing
         }
         // L'édition Hán n'a ni anglais ni français : pas de jeux entre les deux.
         #expect(!Greeting.pool(.morning, edition: .han).contains(Greeting.betweenLanguages[0]))
+    }
+
+    @Test func everyFactHasItsExplanationInThreeLanguages() {
+        let lines = Greeting.Moment.allCases.flatMap(Greeting.timed) + Greeting.always + Greeting.redNose + Greeting.betweenLanguages
+        #expect(Greeting.betweenLanguages.allSatisfy { $0.note != nil })
+        #expect(Set(lines.compactMap(\.note)) == Set(GreetingNote.all.map(\.id)), "aucune note perdue, aucune en trop")
+        #expect(lines.compactMap(\.note).count == GreetingNote.all.count)
+        for note in GreetingNote.all {
+            #expect(!note.points.isEmpty)
+            for ui in UILanguage.allCases {
+                #expect(!note.story.text(ui).isEmpty)
+                #expect(note.points.allSatisfy { !$0.meaning.text(ui).isEmpty })
+            }
+        }
+    }
+
+    @Test func touchingAFactExplainsItAndOpensItsWords() throws {
+        // Le tirage tombe sur une ligne qui s'explique.
+        let pool = Greeting.pool(.morning, edition: .reindoo)
+        let index = try #require(pool.firstIndex { $0.note == "you" })
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("reindoo-note-\(UUID().uuidString).sqlite")
+        _ = try LexiconBuilder.build(ndjson: [Edition.reindoo.sampleNDJSON], verbs: Edition.reindoo.sampleVerbs, to: directory.path)
+        let app = AppModel(
+            lexicon: try Lexicon(path: directory.path), user: try UserStore(path: ":memory:"), copy: Harness.copy,
+            chance: { min(index, max($0 - 1, 0)) }, hour: { 9 }
+        )
+        #expect(app.search.state.canExplain)
+        app.search.send(.explain)
+        let explanation = try #require(app.search.state.explanation)
+        #expect(explanation.title == app.search.state.greeting)
+        #expect(explanation.points.map(\.tag) == ["EN", "VI", "FR"])
+        // Un mot que le lexique n'a pas se lit, mais n'ouvre rien.
+        if let missing = explanation.points.first(where: { $0.word == nil }) {
+            app.search.send(.openPoint(missing.id))
+            #expect(app.stack.isEmpty)
+        }
+        app.search.send(.closeExplanation)
+        #expect(app.search.state.explanation == nil)
+        app.search.send(.setQuery("all"))
+        #expect(!app.search.state.canExplain)
     }
 
     @Test func theGreetingChangesOnTheWayBackAndNotUnderTheEyes() throws {

@@ -24,17 +24,24 @@ struct SearchView: View {
                 VStack(spacing: 18) {
                     Image("Logo").resizable().scaledToFit().frame(width: 104)
                         .accessibilityHidden(true)
-                    Text(greeting)
-                        .font(.system(.title, design: .serif))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    GreetingLine(text: greeting, canExplain: state.canExplain) { model.send(.explain) }
                         .id(greeting)
                         .transition(.opacity)
-                        .accessibilityIdentifier("search.greeting")
                 }
                 .padding(.horizontal, 36)
-                // Il laisse passer le doigt : la page baisse le clavier.
-                .allowsHitTesting(false)
+                // Seule une ligne qui s'explique prend le doigt ; ailleurs, la
+                // page baisse le clavier.
+                .allowsHitTesting(state.canExplain)
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { model.state.explanation != nil },
+            set: { if !$0 { model.send(.closeExplanation) } }
+        )) {
+            if let explanation = model.state.explanation {
+                ExplanationSheet(explanation: explanation, listenLabel: state.listenLabel) { model.send(.openPoint($0)) }
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
         }
         // Le bonjour tient lieu de titre ; l'onglet dit déjà « Từ điển ».
@@ -86,6 +93,98 @@ struct SearchView: View {
             if ProcessInfo.processInfo.arguments.contains("-settings") { showsSettings = true }
             #endif
         }
+    }
+}
+
+/// La ligne d'accueil. Soulignée de bleu ciel, comme une tournure dans une
+/// conversation, quand elle s'explique.
+private struct GreetingLine: View {
+    let text: String
+    let canExplain: Bool
+    let explain: () -> Void
+
+    var body: some View {
+        Group {
+            if canExplain {
+                Button(action: explain) {
+                    line.underline(true, color: Color(red: 0.36, green: 0.72, blue: 0.96)).lineSpacing(4).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            } else {
+                line
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("search.greeting")
+    }
+
+    private var line: Text { Text(text).font(.system(.title, design: .serif)) }
+}
+
+/// Ce que la ligne d'accueil a derrière elle : ses mots, leur sens, l'histoire.
+/// Un mot du dictionnaire s'ouvre d'un toucher.
+private struct ExplanationSheet: View {
+    let explanation: SearchViewModel.Explanation
+    let listenLabel: String
+    let open: (Int) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(explanation.title)
+                    .font(.system(.title2, design: .serif).weight(.bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(explanation.points) { point in
+                        row(point)
+                        if point.id != explanation.points.last?.id { Divider() }
+                    }
+                }
+                Text(explanation.story)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 14))
+            }
+            .padding(Theme.margin).padding(.top, 10)
+        }
+        .accessibilityIdentifier("search.explanation")
+    }
+
+    private func row(_ point: SearchViewModel.Point) -> some View {
+        HStack(spacing: 8) {
+            Button { open(point.id) } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(point.text).font(.system(.title3, design: .serif).weight(.semibold))
+                            LanguageTag(point.tag)
+                        }
+                        Text(point.meaning).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if point.word != nil {
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .allowsHitTesting(point.word != nil)
+            .accessibilityIdentifier("search.explanation.\(point.id)")
+            Button { Speaker.shared.say(point.text, in: point.language, asked: true) } label: {
+                Image(systemName: "speaker.wave.2").foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(listenLabel)
+        }
+        .padding(.vertical, 8)
     }
 }
 
