@@ -67,7 +67,6 @@ struct DialogueView: View {
             }
         }
         .accessibilityHidden(state.isStoryListOpen)
-        .overlay(alignment: .top) { pullRing }
         // Hors du geste de l'écran : la liste défile sans tourner l'histoire.
         .overlay {
             if state.isStoryListOpen {
@@ -151,14 +150,14 @@ struct DialogueView: View {
                 if let origin = grip.origin {
                     grip.fill = min(1, max(0, (y - origin) / Self.fullPull))
                     ring = grip.fill
-                    pull = CGSize(width: 0, height: y * 0.18)
+                    pull = Self.follow(y)
                     if ring >= 1 {
                         grip.opened = true
                         openStories()
                     }
                 } else {
                     // L'écran suit un peu le doigt : on sent que le geste est pris.
-                    pull = abs(x) > abs(y) ? CGSize(width: x * 0.5, height: 0) : CGSize(width: 0, height: y * 0.18)
+                    pull = abs(x) > abs(y) ? CGSize(width: x * 0.5, height: 0) : Self.follow(y)
                 }
             }
             .onEnded { value in
@@ -192,26 +191,22 @@ struct DialogueView: View {
         }
     }
 
-    /// L'anneau qui se remplit sous le doigt, en haut de l'écran.
-    @ViewBuilder private var pullRing: some View {
-        if ring > 0 {
-            VStack(spacing: 6) {
-                Circle().stroke(pencil.opacity(0.18), lineWidth: 4)
-                    .overlay {
-                        Circle().trim(from: 0, to: ring)
-                            .stroke(pencil, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                            .rotationEffect(.degrees(-90 + 180 * ring))
-                    }
-                    .frame(width: 34, height: 34)
-                Text(model.state.storiesLabel).font(.footnote.weight(.semibold))
+    /// L'anneau qui se remplit sous le doigt, à même le décor.
+    private var pullRing: some View {
+        Circle().stroke(pencil.opacity(0.18), lineWidth: 4)
+            .overlay {
+                Circle().trim(from: 0, to: ring)
+                    .stroke(pencil, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .rotationEffect(.degrees(-90 + 180 * ring))
             }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .background(paper.opacity(0.94), in: .rect(cornerRadius: 20))
-            .opacity(min(1, ring * 5))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
+            .frame(width: 34, height: 34)
     }
+
+    /// Il prend la place des traits, qui s'effacent dès qu'on tire.
+    private var ringShown: CGFloat { min(1, ring * 5) }
+
+    /// Vers le bas, l'écran suit peu : les boutons ne passent pas sous les onglets.
+    private static func follow(_ y: CGFloat) -> CGSize { CGSize(width: 0, height: min(20, y * 0.18)) }
 
     private func settle() {
         withAnimation(Self.pace) {
@@ -248,6 +243,9 @@ struct DialogueView: View {
         VStack(spacing: Self.spacing) {
             VStack(alignment: .leading, spacing: 10) {
                 progress(state)
+                    .opacity(1 - ringShown)
+                    // Posé sur leur ligne, il déborde vers le haut, où rien n'est.
+                    .overlay(alignment: .bottom) { pullRing.opacity(ringShown) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.storyTitle).font(.system(.title3, design: .serif).weight(.bold))
                         // La liste s'ouvre d'un geste ; VoiceOver a son action.
