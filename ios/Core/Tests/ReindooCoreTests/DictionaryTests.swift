@@ -1008,7 +1008,8 @@ import Testing
     }
 
     @Test func everyGreetingIsShortUniqueAndInThreeLanguages() {
-        let lines = Greeting.Moment.allCases.flatMap(Greeting.timed) + Greeting.always + Greeting.betweenLanguages
+        let lines = Greeting.Moment.allCases.flatMap(Greeting.timed) + Greeting.always + Greeting.redNose + Greeting.betweenLanguages
+        #expect(lines.count == 100)
         for ui in UILanguage.allCases {
             let texts = lines.map { $0.text(ui) }
             #expect(Set(texts).count == texts.count)

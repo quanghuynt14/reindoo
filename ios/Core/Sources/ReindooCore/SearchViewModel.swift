@@ -29,7 +29,7 @@ public final class SearchViewModel: Introspectable {
         public var clearLabel = ""
         /// Ce que l'utilisateur peut compléter. Vide quand le champ l'est.
         public var completions: [Row] = []
-        /// Ce que dit le renne, sous le logo, tant qu'on n'a rien tapé.
+        /// Ce que dit l'app, sous le logo, tant qu'on n'a rien tapé.
         public var greeting: String?
     }
 
