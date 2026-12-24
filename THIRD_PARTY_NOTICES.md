@@ -12,7 +12,6 @@ The app and the site bundle or serve only entries written for Reindoo: 9,205 Eng
 
 - The French pronunciations, word frequencies and part of the inflected forms are derived from [Lexique 3.83](http://www.lexique.org) by Boris New and Christophe Pallier, under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/). Changes: its phonetic codes are converted to the International Phonetic Alphabet, and some pronunciations are corrected.
 - The conjugated forms that lead to a French verb come from [Verbiste](https://github.com/bretttolbert/verbecc) by Pierre Sarrazin, under the [GNU General Public License](https://www.gnu.org/licenses/gpl-2.0.html).
-- In the app, 1,096 French entries carry a memory note. Claude wrote it from the etymology sections of the [French](https://fr.wiktionary.org) and [English](https://en.wiktionary.org) Wiktionaries, under the [Creative Commons Attribution-ShareAlike 4.0 License](https://creativecommons.org/licenses/by-sa/4.0/). [`data/memo-fr.jsonl`](https://github.com/quanghuynt14/dictionnaire/blob/main/data/memo-fr.jsonl) names the exact revisions each note was written from.
 - The Vietnamese words are ranked by their frequency in the OpenSubtitles corpus of OPUS: P. Lison and J. Tiedemann, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*, LREC 2016.
 
 ### English words
