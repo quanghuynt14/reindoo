@@ -73,26 +73,26 @@ struct DialogueTests {
         #expect(drag(middle, y: -300, speed: -900).outcome == nil, "au milieu, on défile")
     }
 
-    @Test func theRingTurnsOnceAndOpensTheListWhenLetGo() {
+    @Test func theRingTurnsOnceThenTheListOpens() {
         let top = DialogueDrag(atTop: true, atBottom: false)
         let half = drag(top, y: 130)
         #expect(half.ring > 0.3 && half.ring < 0.8)
         #expect(half.outcome == nil, "lâché trop tôt, rien")
         #expect(drag(top, y: 240).ring == 1)
-        #expect(drag(top, y: 240).outcome == .openStories)
+        #expect(drag(top, y: 240).outcome == nil, "la liste est déjà là quand le doigt se lève")
         #expect(drag(top, y: 500).ring == 1, "un seul tour")
-        #expect(drag(top, y: 300, seconds: 0.2, speed: 1500).outcome == nil, "un coup de doigt n'ouvre pas la liste")
+        #expect(drag(top, y: 300, seconds: 0.2, speed: 1500).ring == 0, "un coup de doigt n'ouvre pas la liste")
         let middle = DialogueDrag(atTop: false, atBottom: false)
         #expect(drag(middle, y: 400).ring == 0, "au milieu, on défile")
-        #expect(drag(DialogueDrag(atTop: false, atBottom: false, onHeader: true), y: 240).outcome == .openStories, "du titre, toujours")
+        #expect(drag(DialogueDrag(atTop: false, atBottom: false, onHeader: true), y: 240).ring == 1, "du titre, toujours")
 
-        // Rempli, puis ramené : on a changé d'avis.
-        var back = top
-        for y in stride(from: 10.0, through: 260, by: 10) { back.move(x: 0, y: y, after: y / 200) }
-        #expect(back.ring == 1)
-        back.move(x: 0, y: 60, after: 2)
-        #expect(back.ring < 1)
-        #expect(back.end(x: 0, y: 60, speedX: 0, speedY: -300) == nil)
+        // Plein, il le reste, et le doigt qui remonte ne demande plus rien.
+        var full = DialogueDrag(atTop: true, atBottom: true)
+        for y in stride(from: 10.0, through: 260, by: 10) { full.move(x: 0, y: y, after: y / 200) }
+        #expect(full.isFull)
+        full.move(x: 0, y: -100, after: 2)
+        #expect(full.ring == 1)
+        #expect(full.end(x: 0, y: -100, speedX: 0, speedY: -300) == nil)
     }
 
     @Test func onlyASidewaysDragChangesTheStory() {

@@ -103,6 +103,7 @@ struct DialogueView: View {
         .onChange(of: state.bubbles.last?.id) { _, _ in read(model.state.bubbles.last) }
         .onDisappear { Speaker.shared.stop() }
         .sensoryFeedback(.selection, trigger: state.bubbles.count)
+        .sensoryFeedback(.impact, trigger: state.isStoryListOpen)
         .sheet(isPresented: Binding(
             get: { model.state.phrase != nil || model.state.isListOpen },
             set: { if !$0 { model.send(.closeList) } }
@@ -145,7 +146,12 @@ struct DialogueView: View {
         }
         meter.drag?.move(x: point.translation.x, y: point.translation.y, after: Date.now.timeIntervalSince(meter.began))
         guard let drag = meter.drag else { return }
-        if meter.fill != drag.ring { meter.fill = drag.ring }
+        if meter.fill != drag.ring {
+            meter.fill = drag.ring
+            // L'anneau reste plein et vert pendant que la liste descend ; le
+            // doigt qui se lève le vide.
+            if drag.isFull { openStories() }
+        }
         if drag.isSideways == true {
             if !isSideways { isSideways = true }
             pull = point.translation.x * 0.5
@@ -158,14 +164,12 @@ struct DialogueView: View {
         case .advance: move(.advance)
         case .skip: move(.skip)
         case .previous: move(.previous)
-        case .openStories: openStories()
         case nil: settle()
         }
     }
 
     private func openStories() {
         Speaker.shared.stop()
-        settle()
         withAnimation(Self.pace) { model.send(.openStories) }
     }
 
@@ -333,7 +337,7 @@ private final class PullMeter {
 }
 
 /// Le titre et ses traits. Quand on tire, l'anneau prend leur place, à même le
-/// décor : un tour, puis il est vert, et l'on peut lâcher.
+/// décor : un tour, il est vert, et la liste descend.
 private struct StoryHeader: View {
     let state: DialogueViewModel.State
     let meter: PullMeter
@@ -359,20 +363,15 @@ private struct StoryHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(1 - shown)
         .overlay(alignment: .top) {
-            VStack(spacing: 6) {
-                Circle().stroke(pencil.opacity(0.18), lineWidth: 2.5)
-                    .overlay {
-                        Circle().trim(from: 0, to: meter.fill)
-                            .stroke(isFull ? ready : pencil, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                    }
-                    .frame(width: 22, height: 22)
-                Text(state.pullLabel)
-                    .font(.caption.weight(.medium))
-                    .multilineTextAlignment(.center)
-            }
-            .opacity(shown)
-            .accessibilityHidden(true)
+            Circle().stroke(pencil.opacity(0.18), lineWidth: 3)
+                .overlay {
+                    Circle().trim(from: 0, to: meter.fill)
+                        .stroke(isFull ? ready : pencil, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 28, height: 28)
+                .opacity(shown)
+                .accessibilityHidden(true)
         }
         .contentShape(.rect)
     }
