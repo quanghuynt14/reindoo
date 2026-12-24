@@ -37,7 +37,6 @@ public final class DialogueViewModel: Introspectable {
         public var stories: [StoryRow] = []
         public var storiesLabel = ""
         public var pullLabel = ""
-        public var releaseLabel = ""
         public var nextLineLabel = ""
         public var listenLabel = ""
         public var closeLabel = ""
@@ -126,7 +125,6 @@ public final class DialogueViewModel: Introspectable {
         state.title = copy.tabDialogue
         state.storiesLabel = copy.dialogueStories
         state.pullLabel = copy.dialoguePull
-        state.releaseLabel = copy.dialogueRelease
         state.nextLineLabel = copy.dialogueNextLine
         state.listenLabel = copy.listen
         state.closeLabel = copy.close

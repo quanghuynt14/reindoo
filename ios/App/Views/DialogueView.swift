@@ -367,7 +367,7 @@ private struct StoryHeader: View {
                             .rotationEffect(.degrees(-90))
                     }
                     .frame(width: 22, height: 22)
-                Text(isFull ? state.releaseLabel : state.pullLabel)
+                Text(state.pullLabel)
                     .font(.caption.weight(.medium))
                     .multilineTextAlignment(.center)
             }
@@ -375,7 +375,6 @@ private struct StoryHeader: View {
             .accessibilityHidden(true)
         }
         .contentShape(.rect)
-        .sensoryFeedback(.impact, trigger: isFull) { _, full in full }
     }
 
     /// Un trait par réplique, comme une story : on sait où l'on en est.
