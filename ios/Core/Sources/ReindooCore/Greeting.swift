@@ -83,7 +83,7 @@ struct Greeting: Equatable, Sendable {
             Greeting("On television in here tonight: the letter K, again. Everyone's seen it.", "Ce soir, à la télé d'ici, on repasse la lettre K. Tout le monde l'a vue.", "Tối nay ti vi trong này chiếu lại vần K. Ai cũng xem rồi."),
             Greeting("I was going to tell you about my day. Mostly I stood still.", "Je voulais vous raconter ma journée. Je suis surtout resté debout.", "Tôi định kể bạn nghe chuyện hôm nay. Mà cả ngày tôi đứng yên."),
             Greeting("In the evening every word sounds deeper. Even « colander ».", "Le soir, tous les mots semblent plus profonds. Même « passoire ».", "Buổi tối, từ nào nghe cũng sâu xa hơn. Kể cả « cái rổ »."),
-            Greeting("I'm having alphabet soup for dinner. The Q is missing again.", "Ce soir, potage à l'alphabet. Il manque encore le Q.", "Tối nay ăn nui chữ cái. Lại thiếu chữ Q."),
+            Greeting("It's evening. Leave the hard words for tomorrow, they won't run away.", "C'est le soir. Les mots difficiles attendront demain, ils ne fuiront pas.", "Tối rồi. Từ nào khó quá thì để mai, nó không chạy đâu."),
             Greeting("The three languages are telling jokes tonight. I translate, and nobody laughs.", "Les trois langues se racontent des blagues ce soir. Je traduis. Silence.", "Tối nay ba thứ tiếng kể chuyện cười. Dịch xong thì hết cười."),
             Greeting("In the evening I think back to my morning greeting. I could have done better.", "Le soir, je repense à mon bonjour du matin. J'aurais pu mieux faire.", "Tối đến tôi hay nghĩ lại câu chào hồi sáng. Hơi ngượng."),
         ]
