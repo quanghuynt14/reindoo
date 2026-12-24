@@ -35,7 +35,7 @@ import Testing
         #expect(try app.screen == "search")
         #expect(try app.state("query") == "", "l'ancien mot part, sans toucher la croix")
         #expect(try app.state("isFieldActive") == false, "le clavier ne remonte pas tout seul")
-        #expect(try app.state("greeting", as: String.self) != nil, "le bonjour revient")
+        #expect(try app.words("recents") == ["aller"], "le mot vu est dans les récents")
 
         // Deux entrées plus loin, le retour par glissement fait de même.
         try app.search("aller")
@@ -285,8 +285,33 @@ import Testing
             try app.search(word)
             try app.do("back")
         }
+        #expect(try app.words("recents") == ["aller", "venir"])
+        #expect(try app.state("greeting", as: String.self) == nil, "les mots vus prennent la place du bonjour")
         try app.do("selectTab", #"{"name":"history"}"#)
         #expect(try app.words("items") == ["aller", "venir"])
+
+        // Les récents suivent la langue choisie.
+        try app.do("selectTab", #"{"name":"search"}"#)
+        try app.do("setLanguage", #"{"name":"english"}"#)
+        #expect(try app.words("recents") == [String]())
+        #expect(try app.state("greeting", as: String.self) != nil)
+    }
+
+    @Test func recentsStopAtTwelveInEveryLanguageTogether() throws {
+        let app = try Harness(searchIn: "all")
+        try app.search("aller")
+        try app.do("back")
+        try app.search("went")
+        try app.do("back")
+        #expect(try app.words("recents").sorted() == ["aller", "went"])
+        #expect(try app.state("recents.0.tag", as: String.self) != nil)
+        try app.do("setLanguage", #"{"name":"french"}"#)
+        #expect(try app.words("recents") == ["aller"])
+        #expect(try app.state("recents.0.tag", as: String.self) == nil)
+
+        for number in 0..<20 { try app.app.user.remember(WordKey(.french, "mot\(number)")) }
+        try app.do("appear")
+        #expect(try app.words("recents").count == 12)
     }
 
     @Test func historyListsEveryWordAndForgetsOnRequest() throws {
@@ -883,7 +908,8 @@ import Testing
         let tabs: [[String: Any]] = try #require(try app.appState("tabs"))
         #expect(tabs.compactMap { $0["label"] as? String } == [copy.tabSearch, copy.tabReview, copy.tabDialogue, copy.tabHistory])
         #expect(try app.state("prompt") == copy.searchPrompt(.french))
-        let greeting: String = try #require(try app.state("greeting"))
+        #expect(try app.state("recentsTitle") == copy.recents)
+        let greeting: String = try #require(try Harness(ui: ui).state("greeting"))
         #expect(Greeting.pool(.morning, edition: .reindoo).map { $0.text(ui) }.contains(greeting))
 
         try app.search("alller")
@@ -1070,7 +1096,8 @@ import Testing
         try app.do("selectTab", #"{"name":"history"}"#)
         try app.do("selectTab", #"{"name":"search"}"#)
         #expect(try app.state("greeting") == first)
-        try app.search("aller")
+        // Un mot introuvable n'entre pas dans les récents : le bonjour reste.
+        try app.search("zzzz")
         try app.do("back")
         let second: String = try #require(try app.state("greeting"))
         #expect(second != first)

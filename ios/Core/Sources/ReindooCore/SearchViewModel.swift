@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// L'écran de recherche : un champ, des complétions, et un bonjour quand le
-/// champ est vide. Les mots déjà vus sont dans l'onglet Historique.
+/// L'écran de recherche : un champ, des complétions, et les mots récents. Qui
+/// n'a encore rien cherché trouve un bonjour à la place.
 @MainActor
 @Observable
 public final class SearchViewModel: Introspectable {
@@ -29,7 +29,10 @@ public final class SearchViewModel: Introspectable {
         public var clearLabel = ""
         /// Ce que l'utilisateur peut compléter. Vide quand le champ l'est.
         public var completions: [Row] = []
-        /// Ce que dit l'app, sous le logo, tant qu'on n'a rien tapé.
+        /// Les derniers mots vus, douze au plus. Montrés quand le champ est vide.
+        public var recents: [Row] = []
+        public var recentsTitle = ""
+        /// Ce que dit l'app, sous le logo, tant qu'on n'a rien cherché.
         public var greeting: String?
         /// Cette ligne s'explique : on peut la toucher.
         public var canExplain = false
@@ -135,6 +138,7 @@ public final class SearchViewModel: Introspectable {
         self.languages = languages
         self.edition = edition
         self.open = open
+        state.recentsTitle = copy.recents
         state.clearLabel = copy.clearField
         state.listenLabel = copy.listen
         state.settingsTitle = copy.dictionarySettings
@@ -206,6 +210,7 @@ public final class SearchViewModel: Introspectable {
             guard !word.isEmpty else { return }
             let language = language
                 ?? state.completions.first(where: { $0.word == word })?.language
+                ?? state.recents.first(where: { $0.word == word })?.language
                 ?? state.language
                 ?? (try? lexicon.bestLanguage(for: word, in: searched)) ?? nil
                 ?? fallback
@@ -276,7 +281,14 @@ public final class SearchViewModel: Introspectable {
             keys = (try? lexicon.completionsEverywhere(for: state.query, in: searched)) ?? []
         }
         state.completions = keys.map(row)
-        state.greeting = state.query.isEmpty ? greeting?.text(copy.ui) : nil
+        // Cachés pendant la frappe : les relire à chaque lettre la ralentirait.
+        if state.query.isEmpty {
+            state.recents = ((try? user.history(limit: 50)) ?? [])
+                .filter { searched.contains($0.key.language) }
+                .prefix(12)
+                .map { row($0.key) }
+        }
+        state.greeting = state.query.isEmpty && state.recents.isEmpty ? greeting?.text(copy.ui) : nil
         state.canExplain = state.greeting != nil && greeting?.note != nil
     }
 

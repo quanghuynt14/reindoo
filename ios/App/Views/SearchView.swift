@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SearchView: View {
     let model: SearchViewModel
+    let title: String
     @State private var showsSettings = false
     @FocusState private var isTyping: Bool
     @Environment(\.scenePhase) private var scenePhase
@@ -14,6 +15,12 @@ struct SearchView: View {
             if !state.query.isEmpty {
                 ForEach(state.completions, id: \.self) { row in
                     SearchRow(row: row) { model.send(.open(row.word, row.language)) }
+                }
+            } else if !state.recents.isEmpty {
+                Section(state.recentsTitle) {
+                    ForEach(state.recents, id: \.self) { row in
+                        SearchRow(row: row) { model.send(.open(row.word, row.language)) }
+                    }
                 }
             }
         }
@@ -44,9 +51,9 @@ struct SearchView: View {
                     .presentationDragIndicator(.visible)
             }
         }
-        // Le bonjour tient lieu de titre ; l'onglet dit déjà « Từ điển ».
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
+        // Tant qu'on n'a rien cherché, le bonjour tient lieu de titre.
+        .navigationTitle(state.recents.isEmpty ? "" : title)
+        .navigationBarTitleDisplayMode(state.recents.isEmpty ? .inline : .automatic)
         // Toucher ou faire défiler la page, hors du champ, baisse le clavier.
         // Le geste accompagne celui des lignes : un mot s'ouvre toujours.
         .scrollDismissesKeyboard(.immediately)
