@@ -3,9 +3,10 @@ import Observation
 
 /// L'onglet des conversations : il s'ouvre sur une histoire, pas sur une liste.
 /// Vers le haut, la réplique suivante, et après la dernière les tournures
-/// rencontrées ; vers le bas, la réplique d'avant. On ne change d'histoire que
-/// de côté : à gauche la suivante, à droite celle qu'on vient de quitter, là où
-/// on l'avait laissée. Tirer longtemps vers le bas ouvre la liste de toutes.
+/// rencontrées. Ce qui est déjà dit reste, et défile comme une messagerie. On
+/// ne change d'histoire que de côté : à gauche la suivante, à droite celle
+/// qu'on vient de quitter, là où on l'avait laissée. Tirer vers le bas, une fois
+/// en haut, ouvre la liste de toutes.
 @MainActor
 @Observable
 public final class DialogueViewModel: Introspectable {
@@ -35,6 +36,9 @@ public final class DialogueViewModel: Introspectable {
         public var isStoryListOpen = false
         public var stories: [StoryRow] = []
         public var storiesLabel = ""
+        public var pullLabel = ""
+        public var releaseLabel = ""
+        public var nextLineLabel = ""
         public var listenLabel = ""
         public var closeLabel = ""
         public var recapTitle = ""
@@ -81,8 +85,6 @@ public final class DialogueViewModel: Introspectable {
         case appear
         /// Réplique suivante, puis tournures. Là, on s'arrête.
         case advance
-        /// Un pas en arrière, jusqu'à la première réplique.
-        case rewind
         /// L'histoire suivante, tout de suite.
         case skip
         /// L'histoire qu'on vient de quitter, à la réplique où l'on en était.
@@ -123,6 +125,9 @@ public final class DialogueViewModel: Introspectable {
         self.copy = copy
         state.title = copy.tabDialogue
         state.storiesLabel = copy.dialogueStories
+        state.pullLabel = copy.dialoguePull
+        state.releaseLabel = copy.dialogueRelease
+        state.nextLineLabel = copy.dialogueNextLine
         state.listenLabel = copy.listen
         state.closeLabel = copy.close
         state.recapTitle = copy.dialogueRecap
@@ -144,9 +149,6 @@ public final class DialogueViewModel: Introspectable {
         case .advance:
             guard step <= stories[index].lines.count else { return }
             step += 1
-        case .rewind:
-            guard step > 1 else { return }
-            step -= 1
         case .skip:
             // Après la dernière, la première : on ne tombe jamais sur un mur.
             visit((index + 1) % stories.count)
@@ -261,14 +263,13 @@ public final class DialogueViewModel: Introspectable {
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
     public var nodeActions: [(name: String, input: String)] {
-        [("appear", ""), ("advance", ""), ("rewind", ""), ("skip", ""), ("previous", ""), ("openStories", ""), ("closeStories", ""), ("openStory", "{id}"), ("openList", ""), ("closeList", ""), ("openPhrase", "{id}"), ("closePhrase", ""), ("toggleGloss", "")]
+        [("appear", ""), ("advance", ""), ("skip", ""), ("previous", ""), ("openStories", ""), ("closeStories", ""), ("openStory", "{id}"), ("openList", ""), ("closeList", ""), ("openPhrase", "{id}"), ("closePhrase", ""), ("toggleGloss", "")]
     }
 
     public func perform(_ action: String, input: Data?) throws -> Bool {
         switch action {
         case "appear": send(.appear)
         case "advance": send(.advance)
-        case "rewind": send(.rewind)
         case "skip": send(.skip)
         case "previous": send(.previous)
         case "openStories": send(.openStories)

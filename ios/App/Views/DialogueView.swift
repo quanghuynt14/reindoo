@@ -9,26 +9,32 @@ private let pencil = Color(red: 0.2, green: 0.13, blue: 0.11)
 private let sky = Color(red: 0.02, green: 0.42, blue: 0.72)
 private let skyLine = Color(red: 0.36, green: 0.72, blue: 0.96)
 
-/// Une conversation plein écran, dès l'ouverture de l'onglet. Le doigt monte :
-/// la réplique suivante arrive par le bas. Il part à gauche : l'histoire
-/// suivante ; à droite : celle d'avant. Il tire longtemps vers le bas : la
-/// liste de toutes les histoires descend.
+/// L'anneau plein.
+private let ready = Color(red: 0.16, green: 0.68, blue: 0.33)
+
+/// Une conversation plein écran, dès l'ouverture de l'onglet. Les répliques
+/// dites défilent comme une messagerie. En bas, le doigt monte : la suivante
+/// arrive. Il part à gauche : l'histoire suivante ; à droite : celle d'avant.
+/// En haut, ou depuis le titre, il tire vers le bas : l'anneau fait un tour,
+/// et la liste de toutes les histoires descend.
 struct DialogueView: View {
     let model: DialogueViewModel
 
-    @State private var pull: CGSize = .zero
-    @State private var grip = Grip()
-    /// L'anneau, de 0 à 1.
-    @State private var ring: CGFloat = 0
-    @GestureState private var isDragging = false
+    /// L'histoire suit un peu le doigt qui part de côté.
+    @State private var pull: CGFloat = 0
+    @State private var isSideways = false
+    @State private var meter = PullMeter()
+    /// Où en est la discussion : au bout, le geste change de sens.
+    @State private var edges = Edges()
+    /// Une réplique vient d'arriver, l'écran y descend encore : un second coup
+    /// de doigt compte déjà.
+    @State private var isCatchingUp = false
+    @State private var headerBottom: CGFloat = 0
     /// D'où entre l'histoire : de la droite, ou de la gauche quand on revient.
     @State private var entrance: Edge = .trailing
     @AppStorage("reel.readAloud") private var readAloud = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let pace = Animation.smooth(duration: 0.38)
-    /// Les répliques gardées à l'écran, avec leur traduction : on relit sans
-    /// revenir en arrière. Celles qui dépassent glissent sous le titre.
-    private static let visible = 5
     /// Où finit la dernière réplique, en part de l'écran entier : juste sous le
     /// milieu, là où l'on a l'habitude de regarder un champ de saisie. Les
     /// précédentes montent au-dessus, elle ne bouge pas.
@@ -53,30 +59,33 @@ struct DialogueView: View {
         }
         .background(paper.ignoresSafeArea())
         .contentShape(.rect)
-        .simultaneousGesture(swipe)
-        // Le système peut couper un geste sans le finir : rien ne reste en l'air.
-        .onChange(of: isDragging) { _, dragging in
-            if !dragging, ring > 0 || pull != .zero { settle() }
-        }
+        .gesture(ReelPan(changed: dragged, ended: released, cancelled: settle))
         .accessibilityScrollAction { edge in
             switch edge {
-            case .bottom: move(.advance)
-            case .top: move(.rewind)
             case .leading: move(.previous)
             case .trailing: move(.skip)
+            default: break
             }
         }
         .accessibilityHidden(state.isStoryListOpen)
         // Hors du geste de l'écran : la liste défile sans tourner l'histoire.
         .overlay {
             if state.isStoryListOpen {
+                Color.black.opacity(0.22).ignoresSafeArea()
+                    .onTapGesture { withAnimation(Self.pace) { model.send(.closeStories) } }
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
+        }
+        .overlay {
+            if state.isStoryListOpen {
                 StoryList(state: state) { id in
                     entrance = .trailing
-                    withAnimation(Self.pace) { model.send(.openStory(id)) }
+                    send(.openStory(id))
                 } close: {
                     withAnimation(Self.pace) { model.send(.closeStories) }
                 }
-                // Un peu plus que sa hauteur : son papier déborde sous l'heure.
+                // Un peu plus que sa hauteur : elle part de derrière l'heure.
                 .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .offset(y: -140)))
             }
         }
@@ -94,7 +103,6 @@ struct DialogueView: View {
         .onChange(of: state.bubbles.last?.id) { _, _ in read(model.state.bubbles.last) }
         .onDisappear { Speaker.shared.stop() }
         .sensoryFeedback(.selection, trigger: state.bubbles.count)
-        .sensoryFeedback(.impact, trigger: state.isStoryListOpen)
         .sheet(isPresented: Binding(
             get: { model.state.phrase != nil || model.state.isListOpen },
             set: { if !$0 { model.send(.closeList) } }
@@ -120,108 +128,68 @@ struct DialogueView: View {
 
     // MARK: Les gestes
 
-    /// Le geste vertical en cours. Un coup de doigt recule d'une réplique ;
-    /// tenu, il remplit l'anneau, et l'anneau plein fait descendre la liste.
-    private struct Grip {
-        var start = CGPoint(x: -1, y: -1)
-        var began = Date.distantPast
-        /// Où était le doigt quand l'anneau a commencé à se remplir.
-        var origin: CGFloat?
-        /// L'anneau tel que le doigt l'a laissé, même si l'écran l'a déjà vidé.
-        var fill: CGFloat = 0
-        var opened = false
+    /// Où la discussion est arrêtée. Une histoire qui s'ouvre est aux deux
+    /// bouts, tant que ses répliques ne dépassent pas.
+    private struct Edges: Equatable {
+        var top = true
+        var bottom = true
     }
 
-    /// Un coup de doigt dure moins que cela.
-    private static let flick: TimeInterval = 0.25
-    /// Ce que le doigt parcourt pour remplir l'anneau.
-    private static let fullPull: CGFloat = 150
+    private func dragged(_ point: ReelPan.Point) {
+        if meter.drag == nil {
+            meter.drag = DialogueDrag(
+                atTop: edges.top, atBottom: edges.bottom || isCatchingUp, onHeader: point.start.y < headerBottom
+            )
+            meter.began = .now
+            isCatchingUp = false
+        }
+        meter.drag?.move(x: point.translation.x, y: point.translation.y, after: Date.now.timeIntervalSince(meter.began))
+        guard let drag = meter.drag else { return }
+        if meter.fill != drag.ring { meter.fill = drag.ring }
+        if drag.isSideways == true {
+            if !isSideways { isSideways = true }
+            pull = point.translation.x * 0.5
+        }
+    }
 
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 14)
-            .updating($isDragging) { _, dragging, _ in dragging = true }
-            .onChanged { value in
-                if grip.start != value.startLocation { grip = Grip(start: value.startLocation, began: value.time) }
-                guard !grip.opened else { return }
-                let (x, y) = (value.translation.width, value.translation.height)
-                if grip.origin == nil, y > abs(x), value.time.timeIntervalSince(grip.began) > Self.flick {
-                    grip.origin = min(max(y, 50), 160)
-                }
-                if let origin = grip.origin {
-                    grip.fill = min(1, max(0, (y - origin) / Self.fullPull))
-                    ring = grip.fill
-                    pull = Self.follow(y)
-                    if ring >= 1 {
-                        grip.opened = true
-                        openStories()
-                    }
-                } else {
-                    // L'écran suit un peu le doigt : on sent que le geste est pris.
-                    pull = abs(x) > abs(y) ? CGSize(width: x * 0.5, height: 0) : Self.follow(y)
-                }
-            }
-            .onEnded { value in
-                // Le suivant peut partir du même point : il ne doit rien garder.
-                defer { grip = Grip() }
-                guard !grip.opened else { return }
-                // L'anneau bien entamé puis lâché : on a renoncé à la liste, on
-                // n'a pas demandé la réplique d'avant.
-                let gaveUp = grip.fill > 0.4
-                let (x, y) = (value.predictedEndTranslation.width, value.predictedEndTranslation.height)
-                if gaveUp {
-                    settle()
-                } else if grip.origin == nil, abs(x) > abs(y) {
-                    if x < -120 { move(.skip) } else if x > 120 { move(.previous) } else { settle() }
-                } else if y < -80 {
-                    move(.advance)
-                } else if y > 80 {
-                    move(.rewind)
-                } else {
-                    settle()
-                }
-            }
+    private func released(_ point: ReelPan.Point) {
+        let outcome = meter.drag?.end(x: point.translation.x, y: point.translation.y, speedX: point.velocity.x, speedY: point.velocity.y)
+        switch outcome {
+        case .advance: move(.advance)
+        case .skip: move(.skip)
+        case .previous: move(.previous)
+        case .openStories: openStories()
+        case nil: settle()
+        }
     }
 
     private func openStories() {
         Speaker.shared.stop()
-        withAnimation(Self.pace) {
-            pull = .zero
-            ring = 0
-            model.send(.openStories)
-        }
+        settle()
+        withAnimation(Self.pace) { model.send(.openStories) }
     }
-
-    /// L'anneau qui se remplit sous le doigt, à même le décor.
-    private var pullRing: some View {
-        Circle().stroke(pencil.opacity(0.18), lineWidth: 4)
-            .overlay {
-                Circle().trim(from: 0, to: ring)
-                    .stroke(pencil, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90 + 180 * ring))
-            }
-            .frame(width: 34, height: 34)
-    }
-
-    /// Il prend la place des traits, qui s'effacent dès qu'on tire.
-    private var ringShown: CGFloat { min(1, ring * 5) }
-
-    /// Vers le bas, l'écran suit peu : les boutons ne passent pas sous les onglets.
-    private static func follow(_ y: CGFloat) -> CGSize { CGSize(width: 0, height: min(20, y * 0.18)) }
 
     private func settle() {
+        meter.drag = nil
+        isSideways = false
         withAnimation(Self.pace) {
-            pull = .zero
-            ring = 0
+            pull = 0
+            meter.fill = 0
         }
     }
 
     private func move(_ action: DialogueViewModel.Action) {
+        if case .advance = action { isCatchingUp = true }
         entrance = if case .previous = action { .leading } else { .trailing }
-        withAnimation(Self.pace) {
-            pull = .zero
-            ring = 0
-            model.send(action)
-        }
+        settle()
+        send(action)
+    }
+
+    private func send(_ action: DialogueViewModel.Action) {
+        let story = model.state.id
+        withAnimation(Self.pace) { model.send(action) }
+        // Une autre histoire : sa discussion dira elle-même où elle en est.
+        if model.state.id != story { edges = Edges() }
     }
 
     private func read(_ bubble: DialogueViewModel.Bubble?) {
@@ -241,64 +209,70 @@ struct DialogueView: View {
 
     private func story(_ state: DialogueViewModel.State, lift: CGFloat) -> some View {
         VStack(spacing: Self.spacing) {
-            VStack(alignment: .leading, spacing: 10) {
-                progress(state)
-                    .opacity(1 - ringShown)
-                    // Posé sur leur ligne, il déborde vers le haut, où rien n'est.
-                    .overlay(alignment: .bottom) { pullRing.opacity(ringShown) }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(state.storyTitle).font(.system(.title3, design: .serif).weight(.bold))
-                        // La liste s'ouvre d'un geste ; VoiceOver a son action.
-                        .accessibilityAction(named: state.storiesLabel) { openStories() }
-                    if state.showsGloss { Text(state.storyGloss).font(.subheadline).opacity(0.7) }
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(paper.opacity(0.85), in: .rect(cornerRadius: 14))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let recap = state.recap {
-                Spacer(minLength: 0)
-                recapCard(recap, state)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                Spacer(minLength: 0)
-            } else {
-                // Posées en bas, comme une discussion ; le haut s'efface.
-                Color.clear
-                    .overlay(alignment: .bottom) {
-                        bubbles(state).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .clipped()
-                    .mask {
-                        VStack(spacing: 0) {
-                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
-                            Color.black
-                        }
-                    }
-                    .padding(.bottom, lift)
-            }
+            StoryHeader(state: state, meter: meter, openStories: openStories) { move(.advance) }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { headerBottom = $0 }
+            conversation(state, lift: lift)
             controls(state)
         }
         .padding(.horizontal, Theme.margin)
         .padding(.bottom, Theme.section)
-        .offset(pull)
+        .offset(x: pull)
         .background { SketchView(.backdrop(state.motif)).ignoresSafeArea() }
     }
 
-    /// Un trait par réplique, comme une story : on sait où l'on en est.
-    private func progress(_ state: DialogueViewModel.State) -> some View {
-        HStack(spacing: 4) {
-            ForEach(0..<state.lineCount, id: \.self) { index in
-                Capsule().fill(pencil.opacity(index < state.bubbles.count ? 0.75 : 0.18)).frame(height: 4)
+    /// Tout ce qui est dit, posé en bas comme une discussion. On remonte
+    /// relire ; une réplique qui arrive ramène en bas.
+    private func conversation(_ state: DialogueViewModel.State, lift: CGFloat) -> some View {
+        GeometryReader { area in
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        bubbles(state).padding(.top, 28)
+                        // Le vide qui tient la dernière réplique à hauteur des yeux.
+                        Color.clear.frame(height: state.recap == nil ? lift : 12).id(Self.end)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: area.size.height, alignment: .bottom)
+                }
+                .defaultScrollAnchor(.bottom)
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.always)
+                // Le doigt parti de côté tourne l'histoire, il ne défile pas.
+                .scrollDisabled(isSideways)
+                .onScrollGeometryChange(for: Edges.self) { scroll in
+                    let top = scroll.contentOffset.y + scroll.contentInsets.top
+                    let left = scroll.contentSize.height + scroll.contentInsets.bottom - scroll.contentOffset.y - scroll.containerSize.height
+                    return Edges(top: top < 8, bottom: left < 12)
+                } action: { _, now in
+                    edges = now
+                }
+                .onScrollPhaseChange { _, phase in
+                    // L'élan du doigt a pu couper la descente : on la finit.
+                    guard phase == .idle, isCatchingUp else { return }
+                    isCatchingUp = false
+                    if !edges.bottom { withAnimation(Self.pace) { proxy.scrollTo(Self.end, anchor: .bottom) } }
+                }
+                .onChange(of: state.bubbles.count) { _, _ in withAnimation(Self.pace) { proxy.scrollTo(Self.end, anchor: .bottom) } }
+                .onChange(of: state.recap == nil) { _, _ in withAnimation(Self.pace) { proxy.scrollTo(Self.end, anchor: .bottom) } }
+                .onChange(of: state.showsGloss) { _, _ in
+                    if edges.bottom { withAnimation(Self.pace) { proxy.scrollTo(Self.end, anchor: .bottom) } }
+                }
             }
         }
-        .accessibilityHidden(true)
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 12)
+            }
+        }
     }
 
+    private static let end = "dialogue.end"
+
     private func bubbles(_ state: DialogueViewModel.State) -> some View {
-        let shown = Array(state.bubbles.suffix(Self.visible))
-        return VStack(spacing: 14) {
-            ForEach(shown) { bubble in
-                let isLast = bubble.id == shown.last?.id
+        VStack(spacing: 14) {
+            ForEach(state.bubbles) { bubble in
+                let isLast = bubble.id == state.bubbles.last?.id
                 BubbleRow(bubble: bubble, isLast: isLast, showsGloss: state.showsGloss, listenLabel: state.listenLabel) {
                     model.send(.openPhrase($0))
                 }
@@ -306,6 +280,11 @@ struct DialogueView: View {
                 .transition(reduceMotion ? .opacity : .asymmetric(
                     insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity
                 ))
+            }
+            // Après la dernière, les tournures, à la suite de la discussion.
+            if let recap = state.recap {
+                recapCard(recap, state)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
     }
@@ -340,6 +319,116 @@ struct DialogueView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
+    }
+}
+
+/// L'anneau, de 0 à 1. À part, pour que seul le haut se redessine sous le doigt.
+@MainActor
+@Observable
+private final class PullMeter {
+    var fill = 0.0
+    /// Le geste en cours. Personne ne l'observe : il change à chaque point.
+    @ObservationIgnored var drag: DialogueDrag?
+    @ObservationIgnored var began = Date.distantPast
+}
+
+/// Le titre et ses traits. Quand on tire, l'anneau prend leur place, à même le
+/// décor : un tour, puis il est vert, et l'on peut lâcher.
+private struct StoryHeader: View {
+    let state: DialogueViewModel.State
+    let meter: PullMeter
+    let openStories: () -> Void
+    let advance: () -> Void
+
+    var body: some View {
+        let isFull = meter.fill >= 1
+        let shown = min(1, meter.fill * 5)
+
+        VStack(alignment: .leading, spacing: 10) {
+            progress
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.storyTitle).font(.system(.title3, design: .serif).weight(.bold))
+                    // Tout s'ouvre d'un geste ; VoiceOver a ses actions.
+                    .accessibilityAction(named: state.nextLineLabel, advance)
+                    .accessibilityAction(named: state.storiesLabel, openStories)
+                if state.showsGloss { Text(state.storyGloss).font(.subheadline).opacity(0.7) }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(paper.opacity(0.85), in: .rect(cornerRadius: 14))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .opacity(1 - shown)
+        .overlay(alignment: .top) {
+            VStack(spacing: 6) {
+                Circle().stroke(pencil.opacity(0.18), lineWidth: 2.5)
+                    .overlay {
+                        Circle().trim(from: 0, to: meter.fill)
+                            .stroke(isFull ? ready : pencil, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    }
+                    .frame(width: 22, height: 22)
+                Text(isFull ? state.releaseLabel : state.pullLabel)
+                    .font(.caption.weight(.medium))
+                    .multilineTextAlignment(.center)
+            }
+            .opacity(shown)
+            .accessibilityHidden(true)
+        }
+        .contentShape(.rect)
+        .sensoryFeedback(.impact, trigger: isFull) { _, full in full }
+    }
+
+    /// Un trait par réplique, comme une story : on sait où l'on en est.
+    private var progress: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<state.lineCount, id: \.self) { index in
+                Capsule().fill(pencil.opacity(index < state.bubbles.count ? 0.75 : 0.18)).frame(height: 4)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Le doigt sur tout l'écran, en même temps que le défilement. Celui de SwiftUI
+/// se fait couper dès que la discussion défile ; celui-ci va au bout.
+private struct ReelPan: UIGestureRecognizerRepresentable {
+    struct Point {
+        /// Où le doigt s'est posé, dans l'écran.
+        let start: CGPoint
+        let translation: CGPoint
+        let velocity: CGPoint
+    }
+
+    let changed: (Point) -> Void
+    let ended: (Point) -> Void
+    let cancelled: () -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let place = pan.location(in: nil)
+        let translation = pan.translation(in: nil)
+        let point = Point(
+            start: CGPoint(x: place.x - translation.x, y: place.y - translation.y),
+            translation: translation, velocity: pan.velocity(in: nil)
+        )
+        switch pan.state {
+        case .began, .changed: changed(point)
+        case .ended: ended(point)
+        case .cancelled, .failed: cancelled()
+        default: break
+        }
     }
 }
 
@@ -414,8 +503,9 @@ private struct BubbleRow: View {
     }
 }
 
-/// Toutes les histoires, tirées du haut comme un store. La barre du bas la
-/// remonte, comme celle de l'iPhone referme une app.
+/// Toutes les histoires, tirées du haut comme un store. La même carte que la
+/// feuille des tournures : détachée des bords, bien ronde, une petite barre.
+/// La barre est en bas, et la remonte.
 private struct StoryList: View {
     let state: DialogueViewModel.State
     let open: (Int) -> Void
@@ -428,7 +518,7 @@ private struct StoryList: View {
         VStack(spacing: 0) {
             Text(state.storiesLabel).font(.title3.weight(.bold))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.margin).padding(.bottom, 10)
+                .padding(.horizontal, Theme.margin).padding(.top, 24).padding(.bottom, 10)
                 .accessibilityAddTraits(.isHeader)
             ScrollViewReader { proxy in
                 ScrollView {
@@ -442,12 +532,9 @@ private struct StoryList: View {
             }
             handle
         }
-        .background {
-            UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28)
-                .fill(paper)
-                .shadow(color: pencil.opacity(0.25), radius: 12, y: 4)
-                .ignoresSafeArea(edges: .top)
-        }
+        .background(paper)
+        .clipShape(.rect(cornerRadius: 36, style: .continuous))
+        .padding(8)
         .offset(y: lift)
         .onChange(of: isLifting) { _, lifting in
             if !lifting, lift != 0 { withAnimation(.smooth(duration: 0.3)) { lift = 0 } }
@@ -480,8 +567,8 @@ private struct StoryList: View {
     /// toucher referme aussi.
     private var handle: some View {
         Button(action: close) {
-            Capsule().fill(pencil.opacity(0.45)).frame(width: 134, height: 5)
-                .frame(maxWidth: .infinity).frame(height: 48)
+            Capsule().fill(pencil.opacity(0.3)).frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity).frame(height: 40)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

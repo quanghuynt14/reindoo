@@ -111,7 +111,7 @@ final class GestureTests: XCTestCase {
     }
 
     /// Toutes les histoires : on tire longtemps vers le bas, on choisit, on
-    /// remonte la barre. Un coup de doigt, lui, ne fait que reculer.
+    /// remonte la barre. Un coup de doigt, lui, ne fait que défiler.
     func testPullingDownOpensTheListOfStories() {
         let app = launch("-fixture", "sample", "-tab", "dialogue")
         let first = app.staticTexts["C'est ma lampe, ça"]
@@ -133,13 +133,8 @@ final class GestureTests: XCTestCase {
         app.swipeUp()
         XCTAssertTrue(second.waitForExistence(timeout: 3))
         app.swipeDown(velocity: .fast)
-        XCTAssertTrue(second.waitForNonExistence(timeout: 3), "un coup de doigt recule d'une réplique")
-        XCTAssertFalse(row.exists, "et n'ouvre pas la liste")
-        app.swipeDown(velocity: .fast)
-        XCTAssertTrue(first.exists, "au début, rien au-dessus")
-
-        app.swipeUp()
-        XCTAssertTrue(second.waitForExistence(timeout: 3))
+        XCTAssertFalse(row.waitForExistence(timeout: 1), "un coup de doigt n'ouvre pas la liste")
+        XCTAssertTrue(second.exists, "et ne reprend pas ce qui est dit")
         pull(to: 0.48)
         XCTAssertFalse(row.waitForExistence(timeout: 1), "lâchée trop tôt, la liste ne descend pas")
         XCTAssertTrue(second.exists, "et l'histoire ne bouge pas")
@@ -162,6 +157,24 @@ final class GestureTests: XCTestCase {
         app.swipeRight()
         XCTAssertTrue(first.waitForExistence(timeout: 3), "à droite, celle qu'on vient de quitter")
         XCTAssertTrue(second.exists)
+    }
+
+    /// Ce qui est dit se relit comme une messagerie, sans rien perdre.
+    func testTheLinesAlreadySaidScroll() {
+        let app = launch("-fixture", "sample", "-tab", "dialogue")
+        let first = app.staticTexts["C'est ma lampe, ça"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        for _ in 0..<12 { app.swipeUp() }
+        let recap = app.buttons["dialogue.recap.0"]
+        XCTAssertTrue(recap.waitForExistence(timeout: 3))
+        XCTAssertTrue(recap.isHittable, "la fin est à l'écran")
+        app.swipeDown()
+        XCTAssertFalse(recap.isHittable, "on remonte")
+        XCTAssertFalse(app.buttons["dialogue.story.0"].exists, "au milieu, tirer ne fait que défiler")
+        snap("dialogue-history")
+        // Du titre, la liste s'ouvre sans remonter.
+        first.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)), withVelocity: 250, thenHoldForDuration: 0.1)
+        XCTAssertTrue(app.buttons["dialogue.story.0"].waitForExistence(timeout: 3))
     }
 
     /// L'onglet des conversations : vers le haut on avance, à gauche on passe.

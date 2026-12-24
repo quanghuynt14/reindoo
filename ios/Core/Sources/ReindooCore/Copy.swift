@@ -74,6 +74,10 @@ public struct Copy: Equatable, Sendable {
     // MARK: Trò chuyện
 
     public var dialogueStories: String { pick("All stories", "Toutes les histoires", "Tất cả truyện") }
+    /// Sous l'anneau, tant qu'il se remplit, puis une fois plein.
+    public var dialoguePull: String { pick("Pull down to see all stories", "Tirez pour voir toutes les histoires", "Kéo xuống để xem tất cả truyện") }
+    public var dialogueRelease: String { pick("Let go to open", "Lâchez pour ouvrir", "Thả tay để mở") }
+    public var dialogueNextLine: String { pick("Next line", "Réplique suivante", "Câu tiếp theo") }
     public var dialogueRecap: String { pick("What you just heard", "Ce que vous venez d'entendre", "Các cụm bạn vừa gặp") }
     public var dialogueList: String { pick("Phrases in this story", "Les tournures de l'histoire", "Các cụm trong truyện") }
     public var dialogueExample: String { pick("Example", "Exemple", "Ví dụ") }
