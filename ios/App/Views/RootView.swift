@@ -15,7 +15,7 @@ struct RootView: View {
             set: { app.send(.selectTab($0)) }
         )) {
             Tab(label(.search), systemImage: "character.book.closed", value: AppModel.Tab.search) {
-                stack(.search) { SearchView(model: app.search, title: label(.search)) }
+                stack(.search) { SearchView(model: app.search) }
             }
             Tab(label(.review), systemImage: "rectangle.stack", value: AppModel.Tab.review) {
                 stack(.review) { ReviewView(model: app.review) }

@@ -3,7 +3,6 @@ import SwiftUI
 
 struct SearchView: View {
     let model: SearchViewModel
-    let title: String
     @State private var showsSettings = false
     @FocusState private var isTyping: Bool
     @Environment(\.scenePhase) private var scenePhase
@@ -51,9 +50,9 @@ struct SearchView: View {
                     .presentationDragIndicator(.visible)
             }
         }
-        // Tant qu'on n'a rien cherché, le bonjour tient lieu de titre.
-        .navigationTitle(state.recents.isEmpty ? "" : title)
-        .navigationBarTitleDisplayMode(state.recents.isEmpty ? .inline : .automatic)
+        // Pas de titre : l'onglet dit déjà « Từ điển ».
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         // Toucher ou faire défiler la page, hors du champ, baisse le clavier.
         // Le geste accompagne celui des lignes : un mot s'ouvre toujours.
         .scrollDismissesKeyboard(.immediately)
