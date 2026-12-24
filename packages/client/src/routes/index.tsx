@@ -122,7 +122,7 @@ const CHECKLIST: Array<{ question: string; yes: boolean }> = [
  */
 const NUMBERS = [
   { value: '9.733', label: 'mục từ tiếng Pháp' },
-  { value: '9.205', label: 'mục từ tiếng Anh' },
+  { value: '14.211', label: 'mục từ tiếng Anh' },
   { value: '2', label: 'cặp ngôn ngữ, và chỉ hai' },
   { value: '0', label: 'mô hình ngôn ngữ chạy lúc bạn tra từ' },
 ]
@@ -144,7 +144,7 @@ function LandingPage() {
               ai đã viết nghĩa đó.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-              9.205 mục từ tiếng Anh và 9.733 mục từ tiếng Pháp, do Reindoo soạn cùng Claude,
+              14.211 mục từ tiếng Anh và 9.733 mục từ tiếng Pháp, do Reindoo soạn cùng Claude,
               tất cả giải nghĩa bằng tiếng Việt. Mọi thứ có sẵn từ trước:
               lúc bạn tra, không có mô hình ngôn ngữ nào đoán hộ.
             </p>

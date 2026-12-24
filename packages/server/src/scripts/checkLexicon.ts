@@ -17,7 +17,7 @@ import { MongoClient } from 'mongodb';
 
 const EXPECTED: Record<string, { words: number, forms: number }> = {
   french: { words: 9_733, forms: 87_223 },
-  english: { words: 9_205, forms: 16_217 },
+  english: { words: 14_211, forms: 24_766 },
 };
 
 // Ce qu'un dictionnaire doit savoir faire, et que le seul comptage ne dit pas.
