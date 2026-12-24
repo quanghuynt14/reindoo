@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 
-/// L'écran de recherche : un champ, des complétions, et les mots récents.
+/// L'écran de recherche : un champ, des complétions, et un bonjour quand le
+/// champ est vide. Les mots déjà vus sont dans l'onglet Historique.
 @MainActor
 @Observable
 public final class SearchViewModel: Introspectable {
@@ -28,11 +29,8 @@ public final class SearchViewModel: Introspectable {
         public var clearLabel = ""
         /// Ce que l'utilisateur peut compléter. Vide quand le champ l'est.
         public var completions: [Row] = []
-        /// Les derniers mots vus. Montrés quand le champ est vide.
-        public var recents: [Row] = []
-        public var recentsTitle = ""
-        /// Dit quoi faire quand il n'y a ni saisie ni passé.
-        public var emptyMessage: String?
+        /// Le bonjour, sous le logo, tant qu'on n'a rien tapé.
+        public var greeting: String?
     }
 
     /// Une ligne du panneau. Le nom de la langue suit l'interface.
@@ -83,6 +81,8 @@ public final class SearchViewModel: Introspectable {
 
     private let lexicon: Lexicon
     private let user: UserStore
+    /// L'heure du téléphone ; les tests donnent la leur.
+    private let hour: () -> Int
     private let open: (String, Language) -> Void
     private let copy: Copy
     /// Les langues que l'app offre, dans l'ordre de l'édition.
@@ -94,14 +94,14 @@ public final class SearchViewModel: Introspectable {
     /// La langue du dernier écran « introuvable », quand aucune n'est choisie.
     private var fallback: Language { languages.first ?? .french }
 
-    init(lexicon: Lexicon, user: UserStore, copy: Copy, languages: [Language], edition: Edition, open: @escaping (String, Language) -> Void) {
+    init(lexicon: Lexicon, user: UserStore, copy: Copy, languages: [Language], edition: Edition, hour: @escaping () -> Int, open: @escaping (String, Language) -> Void) {
         self.lexicon = lexicon
+        self.hour = hour
         self.user = user
         self.copy = copy
         self.languages = languages
         self.edition = edition
         self.open = open
-        state.recentsTitle = copy.recents
         state.clearLabel = copy.clearField
         state.settingsTitle = copy.dictionarySettings
         state.searchInTitle = copy.searchIn
@@ -115,11 +115,7 @@ public final class SearchViewModel: Introspectable {
         case .appear:
             break
         case .setQuery(let text):
-            // À chaque lettre, les mots proposés seulement : l'historique ne
-            // bouge pas pendant qu'on tape.
             state.query = text
-            refresh(recents: false)
-            return
         case .toggleSearch(let language):
             change(LanguageChoice.searchKey, search) { $0.toggle(language) }
         case .moveSearch(let from, let to):
@@ -161,7 +157,6 @@ public final class SearchViewModel: Introspectable {
             guard !word.isEmpty else { return }
             let language = language
                 ?? state.completions.first(where: { $0.word == word })?.language
-                ?? state.recents.first(where: { $0.word == word })?.language
                 ?? state.language
                 ?? (try? lexicon.bestLanguage(for: word, in: searched)) ?? nil
                 ?? fallback
@@ -189,7 +184,7 @@ public final class SearchViewModel: Introspectable {
     }
 
     /// Tout ce qui se déduit de (saisie, langues, base) se recalcule ici.
-    private func refresh(recents: Bool = true) {
+    private func refresh() {
         let search = self.search
         let searched = search.chosen
         let language = searched.count == 1 ? searched[0] : nil
@@ -206,13 +201,7 @@ public final class SearchViewModel: Introspectable {
             keys = (try? lexicon.completionsEverywhere(for: state.query, in: searched)) ?? []
         }
         state.completions = keys.map(row)
-        if recents {
-            state.recents = ((try? user.history(limit: 50)) ?? [])
-                .filter { searched.contains($0.key.language) }
-                .prefix(12)
-                .map { row($0.key) }
-        }
-        state.emptyMessage = state.query.isEmpty && state.recents.isEmpty ? copy.searchEmpty : nil
+        state.greeting = state.query.isEmpty ? copy.greeting(hour: hour()) : nil
     }
 
     /// L'étiquette de langue ne sert que si les langues se mêlent ; les

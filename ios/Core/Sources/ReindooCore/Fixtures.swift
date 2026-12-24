@@ -120,7 +120,8 @@ public enum Fixture: String, Sendable, CaseIterable {
         return AppModel(
             lexicon: try Lexicon(path: lexiconPath), user: user, copy: Copy(ui), edition: edition,
             shuffle: { words in words.sorted { Text.fold($0.key.word) < Text.fold($1.key.word) } },
-            chance: { $0 / 2 }
+            chance: { $0 / 2 },
+            hour: { 9 }
         )
     }
 }

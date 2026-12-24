@@ -7,9 +7,10 @@ import Testing
     @Test func typingOffersCompletionsAndSubmitOpensWhatWasTyped() throws {
         let app = try Harness()
         #expect(try app.screen == "search")
-        #expect(try app.state("emptyMessage") == Harness.copy.searchEmpty)
+        #expect(try app.state("greeting") == "Chào buổi sáng")
 
         try app.do("setQuery", #"{"text":"all"}"#)
+        #expect(try app.state("greeting", as: String.self) == nil, "les mots prennent la place du bonjour")
         #expect(try app.words("completions") == ["aller", "allumer", "allée", "allier"])
 
         // Valider ouvre ce qui est tapé, pas la première complétion.
@@ -34,7 +35,7 @@ import Testing
         #expect(try app.screen == "search")
         #expect(try app.state("query") == "", "l'ancien mot part, sans toucher la croix")
         #expect(try app.state("isFieldActive") == false, "le clavier ne remonte pas tout seul")
-        #expect(try app.state("recents.0.word") == "aller", "le mot qu'on vient de lire est en tête")
+        #expect(try app.state("greeting") == "Chào buổi sáng", "le bonjour revient")
 
         // Deux entrées plus loin, le retour par glissement fait de même.
         try app.search("aller")
@@ -241,8 +242,9 @@ import Testing
 
         // Pas d'historique pour un mot qui n'existe pas.
         try app.do("back")
-        #expect(try app.words("recents") == [String]())
         #expect(try app.appState("pendingChanges") == 0)
+        try app.do("selectTab", #"{"name":"history"}"#)
+        #expect(try app.words("items") == [String]())
     }
 
     @Test func aWordFromTheOtherDictionaryIsOfferedNotInvented() throws {
@@ -277,18 +279,14 @@ import Testing
 
 @MainActor
 @Suite struct History {
-    @Test func searchesBecomeRecentsNewestFirstWithoutDuplicates() throws {
+    @Test func searchesAreRememberedNewestFirstWithoutDuplicates() throws {
         let app = try Harness()
         for word in ["aller", "venir", "aller"] {
             try app.search(word)
             try app.do("back")
         }
-        #expect(try app.words("recents") == ["aller", "venir"])
-        #expect(try app.state("emptyMessage", as: String.self) == nil)
-
-        // Les récents suivent la langue choisie.
-        try app.do("setLanguage", #"{"name":"english"}"#)
-        #expect(try app.words("recents") == [String]())
+        try app.do("selectTab", #"{"name":"history"}"#)
+        #expect(try app.words("items") == ["aller", "venir"])
     }
 
     @Test func historyListsEveryWordAndForgetsOnRequest() throws {
@@ -313,8 +311,6 @@ import Testing
 
     @Test func aReturningUserFindsTheirWords() throws {
         let app = try Harness(.returning)
-        #expect(try app.words("recents") == ["aller", "venir", "élève"])
-
         try app.do("selectTab", #"{"name":"history"}"#)
         #expect(try app.state("items.0.word") == "aller")
         #expect(try app.state("items.1.word") == "go")
@@ -887,7 +883,7 @@ import Testing
         let tabs: [[String: Any]] = try #require(try app.appState("tabs"))
         #expect(tabs.compactMap { $0["label"] as? String } == [copy.tabSearch, copy.tabReview, copy.tabDialogue, copy.tabHistory])
         #expect(try app.state("prompt") == copy.searchPrompt(.french))
-        #expect(try app.state("recentsTitle") == copy.recents)
+        #expect(try app.state("greeting") == copy.greeting(hour: 9))
 
         try app.search("alller")
         #expect(try app.state("title") == copy.notFound("alller"))
@@ -1005,18 +1001,9 @@ import Testing
         #expect(try app.state("word") == "go")
     }
 
-    @Test func recentsFromEveryLanguageShowTogether() throws {
-        let app = try Harness(searchIn: "all")
-        try app.search("aller")
-        try app.do("back")
-        try app.search("went")
-        try app.do("back")
-        let recents = try app.state("recents", as: [Any].self) ?? []
-        #expect(try app.words("recents").sorted() == ["aller", "went"], "\(recents)")
-        #expect(try app.state("recents.0.tag", as: String.self) != nil)
-        try app.do("setLanguage", #"{"name":"french"}"#)
-        #expect(try app.words("recents") == ["aller"])
-        #expect(try app.state("recents.0.tag", as: String.self) == nil)
+    @Test(arguments: [(4, "Chào buổi tối"), (5, "Chào buổi sáng"), (12, "Chào buổi trưa"), (17, "Chào buổi chiều"), (18, "Chào buổi tối")])
+    func theGreetingFollowsTheHour(hour: Int, greeting: String) {
+        #expect(Copy(.vietnamese).greeting(hour: hour) == greeting)
     }
 }
 

@@ -51,7 +51,8 @@ public final class AppModel: Introspectable {
     public init(
         lexicon: Lexicon, user: UserStore, copy: Copy, edition: Edition = .reindoo,
         shuffle: @escaping ([SavedWord]) -> [SavedWord] = { $0.shuffled() },
-        chance: @escaping (Int) -> Int = { Int.random(in: 0..<max($0, 1)) }
+        chance: @escaping (Int) -> Int = { Int.random(in: 0..<max($0, 1)) },
+        hour: @escaping () -> Int = { Calendar.current.component(.hour, from: Date()) }
     ) {
         self.lexicon = lexicon
         self.user = user
@@ -67,7 +68,7 @@ public final class AppModel: Introspectable {
         let revisits: (String, Language) -> Void = { [weak self] word, language in
             self?.push(word, language, remembers: false)
         }
-        search = SearchViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, edition: edition, open: looksUp)
+        search = SearchViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, edition: edition, hour: hour, open: looksUp)
         // L'entrée d'une carte s'ouvre par-dessus le reel, comme une feuille :
         // un glissement vers le bas, et la même carte est là. Un renvoi
         // suivi depuis l'entrée la remplace.

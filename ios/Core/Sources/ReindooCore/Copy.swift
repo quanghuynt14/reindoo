@@ -98,13 +98,14 @@ public struct Copy: Equatable, Sendable {
     }
 
     public var clearField: String { pick("Clear", "Effacer", "Xoá") }
-    public var recents: String { pick("Recent", "Récents", "Gần đây") }
-    public var searchEmpty: String {
-        pick(
-            "Type a word to look it up. The dictionary lives on your phone and needs no network.",
-            "Tapez un mot pour le chercher. Le dictionnaire est dans le téléphone : pas besoin de réseau.",
-            "Gõ một từ để tra. Từ điển nằm sẵn trong máy, không cần mạng."
-        )
+    /// L'accueil de la page de recherche, selon l'heure (0 à 23).
+    public func greeting(hour: Int) -> String {
+        switch hour {
+        case 5..<11: pick("Good morning", "Bonjour", "Chào buổi sáng")
+        case 11..<14: pick(hour < 12 ? "Good morning" : "Good afternoon", "Bonjour", "Chào buổi trưa")
+        case 14..<18: pick("Good afternoon", "Bonjour", "Chào buổi chiều")
+        default: pick("Good evening", "Bonsoir", "Chào buổi tối")
+        }
     }
 
     // MARK: Une entrée

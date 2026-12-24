@@ -3,7 +3,6 @@ import SwiftUI
 
 struct SearchView: View {
     let model: SearchViewModel
-    let title: String
     @State private var showsSettings = false
     @FocusState private var isTyping: Bool
 
@@ -15,25 +14,28 @@ struct SearchView: View {
                 ForEach(state.completions, id: \.self) { row in
                     SearchRow(row: row) { model.send(.open(row.word, row.language)) }
                 }
-            } else if !state.recents.isEmpty {
-                Section(state.recentsTitle) {
-                        ForEach(state.recents, id: \.self) { row in
-                            SearchRow(row: row) { model.send(.open(row.word, row.language)) }
-                    }
-                }
             }
         }
         .listStyle(.plain)
         .overlay {
-            if let message = state.emptyMessage {
-                ContentUnavailableView {
-                    Label(state.prompt, systemImage: "text.magnifyingglass")
-                } description: {
-                    Text(message)
+            if let greeting = state.greeting {
+                // Le logo de l'icône : rouge pour reindoo, à l'encre pour l'édition Hán.
+                VStack(spacing: 18) {
+                    Image("Logo").resizable().scaledToFit().frame(width: 104)
+                        .accessibilityHidden(true)
+                    Text(greeting)
+                        .font(.system(.largeTitle, design: .serif))
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("search.greeting")
                 }
+                .padding(.horizontal, Theme.margin)
+                // Il laisse passer le doigt : la page baisse le clavier.
+                .allowsHitTesting(false)
             }
         }
-        .navigationTitle(title)
+        // Le bonjour tient lieu de titre ; l'onglet dit déjà « Từ điển ».
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         // Toucher ou faire défiler la page, hors du champ, baisse le clavier.
         // Le geste accompagne celui des lignes : un mot s'ouvre toujours.
         .scrollDismissesKeyboard(.immediately)
