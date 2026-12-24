@@ -73,8 +73,6 @@ public struct Copy: Equatable, Sendable {
 
     // MARK: Trò chuyện
 
-    public var dialogueHint: String { pick("Swipe up", "Glissez vers le haut", "Vuốt lên") }
-    public var dialogueNextStory: String { pick("Swipe left for the next story", "Glissez à gauche pour l'histoire suivante", "Vuốt sang trái để sang truyện tiếp") }
     public var dialogueStories: String { pick("All stories", "Toutes les histoires", "Tất cả truyện") }
     public var dialogueRecap: String { pick("What you just heard", "Ce que vous venez d'entendre", "Các cụm bạn vừa gặp") }
     public var dialogueList: String { pick("Phrases in this story", "Les tournures de l'histoire", "Các cụm trong truyện") }

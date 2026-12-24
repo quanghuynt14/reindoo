@@ -34,7 +34,6 @@ struct DialogueTests {
         #expect(try app.screen == "dialogue")
         #expect(try app.state("id") == Dialogue.all[0].id)
         #expect(try bubbles(app).count == 1, "la première réplique est déjà là")
-        #expect(try app.state("hint") == Harness.copy.dialogueHint)
     }
 
     @Test func swipingUpTellsTheStoryThenItsPhrasesAndStopsThere() throws {
@@ -47,7 +46,6 @@ struct DialogueTests {
         #expect(try app.state("recap", as: [[String: Any]].self) == nil)
         try app.do("advance")
         #expect(try app.state("recap", as: [[String: Any]].self)?.count == story.phrases.count)
-        #expect(try app.state("hint") == Harness.copy.dialogueNextStory)
         // Encore vers le haut : rien. On ne change d'histoire que de côté.
         try app.do("advance")
         #expect(try app.state("id") == story.id)

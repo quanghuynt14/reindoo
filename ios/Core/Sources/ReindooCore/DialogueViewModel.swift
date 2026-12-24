@@ -39,8 +39,6 @@ public final class DialogueViewModel: Introspectable {
         public var closeLabel = ""
         public var recapTitle = ""
         public var exampleTitle = ""
-        /// Le geste à faire, dit en bas de l'écran.
-        public var hint = ""
     }
 
     /// Une histoire dans la liste de toutes.
@@ -225,7 +223,6 @@ public final class DialogueViewModel: Introspectable {
         }
         state.recap = isRecap ? state.phrases : nil
         state.glossLabel = state.showsGloss ? copy.dialogueHideGloss : copy.dialogueShowGloss
-        state.hint = isRecap ? copy.dialogueNextStory : step == 1 ? copy.dialogueHint : ""
     }
 
     /// Qui lit l'app en anglais lit l'anglais ; les autres, le vietnamien.

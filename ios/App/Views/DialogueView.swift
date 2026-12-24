@@ -261,14 +261,6 @@ struct DialogueView: View {
                         }
                     }
             }
-            // Absent, il ne garde pas sa place : elle revient aux répliques.
-            if !state.hint.isEmpty {
-                Label { Text(state.hint) } icon: { Hand.glyph(.up, size: 14).rotationEffect(.degrees(state.recap == nil ? 0 : -90)) }
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(paper.opacity(0.85), in: .capsule)
-                    .transition(.opacity)
-            }
             controls(state)
         }
         .padding(.horizontal, Theme.margin)
