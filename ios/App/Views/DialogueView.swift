@@ -29,20 +29,28 @@ struct DialogueView: View {
     /// Les répliques gardées à l'écran, avec leur traduction : on relit sans
     /// revenir en arrière. Celles qui dépassent glissent sous le titre.
     private static let visible = 5
+    /// Où finit la dernière réplique, en part de l'écran entier : juste sous le
+    /// milieu, là où l'on a l'habitude de regarder un champ de saisie. Les
+    /// précédentes montent au-dessus, elle ne bouge pas.
+    private static let eyeLine: CGFloat = 0.65
+    private static let button: CGFloat = 54
+    private static let spacing: CGFloat = 14
 
     var body: some View {
         let state = model.state
 
-        ZStack {
-            // L'histoire entière glisse quand on en change ; dans une histoire,
-            // le décor ne bouge pas.
-            story(state)
-                .id(state.id)
-                .transition(reduceMotion ? .opacity : .asymmetric(
-                    insertion: .move(edge: entrance), removal: .move(edge: entrance.opposite)
-                ))
+        GeometryReader { page in
+            ZStack {
+                // L'histoire entière glisse quand on en change ; dans une
+                // histoire, le décor ne bouge pas.
+                story(state, lift: Self.lift(page))
+                    .id(state.id)
+                    .transition(reduceMotion ? .opacity : .asymmetric(
+                        insertion: .move(edge: entrance), removal: .move(edge: entrance.opposite)
+                    ))
+            }
+            .frame(width: page.size.width, height: page.size.height)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(paper.ignoresSafeArea())
         .contentShape(.rect)
         .simultaneousGesture(swipe)
@@ -228,8 +236,16 @@ struct DialogueView: View {
 
     // MARK: L'histoire
 
-    private func story(_ state: DialogueViewModel.State) -> some View {
-        VStack(spacing: 14) {
+    /// Le vide entre la dernière réplique et les boutons, pour qu'elle finisse
+    /// à `eyeLine` sur tous les écrans.
+    private static func lift(_ page: GeometryProxy) -> CGFloat {
+        let (top, bottom) = (page.safeAreaInsets.top, page.safeAreaInsets.bottom)
+        let target = (page.size.height + top + bottom) * eyeLine - top
+        return max(0, page.size.height - Theme.section - button - spacing - target)
+    }
+
+    private func story(_ state: DialogueViewModel.State, lift: CGFloat) -> some View {
+        VStack(spacing: Self.spacing) {
             VStack(alignment: .leading, spacing: 10) {
                 progress(state)
                 VStack(alignment: .leading, spacing: 2) {
@@ -260,6 +276,7 @@ struct DialogueView: View {
                             Color.black
                         }
                     }
+                    .padding(.bottom, lift)
             }
             controls(state)
         }
@@ -318,7 +335,7 @@ struct DialogueView: View {
             Image(systemName: image)
                 .font(.title2)
                 .foregroundStyle(pencil)
-                .frame(width: 54, height: 54)
+                .frame(width: Self.button, height: Self.button)
                 .background(paper.opacity(0.85), in: .circle)
                 .contentShape(.circle)
         }
