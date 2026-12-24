@@ -29,7 +29,7 @@ public final class SearchViewModel: Introspectable {
         public var clearLabel = ""
         /// Ce que l'utilisateur peut compléter. Vide quand le champ l'est.
         public var completions: [Row] = []
-        /// Le bonjour, sous le logo, tant qu'on n'a rien tapé.
+        /// Ce que dit le renne, sous le logo, tant qu'on n'a rien tapé.
         public var greeting: String?
     }
 
@@ -83,6 +83,11 @@ public final class SearchViewModel: Introspectable {
     private let user: UserStore
     /// L'heure du téléphone ; les tests donnent la leur.
     private let hour: () -> Int
+    private let chance: (Int) -> Int
+    /// La ligne du moment. Elle ne change pas sous les yeux : seulement au
+    /// retour d'une entrée, ou quand l'heure a tourné.
+    private var greeting: Greeting?
+    private var moment: Greeting.Moment?
     private let open: (String, Language) -> Void
     private let copy: Copy
     /// Les langues que l'app offre, dans l'ordre de l'édition.
@@ -94,9 +99,10 @@ public final class SearchViewModel: Introspectable {
     /// La langue du dernier écran « introuvable », quand aucune n'est choisie.
     private var fallback: Language { languages.first ?? .french }
 
-    init(lexicon: Lexicon, user: UserStore, copy: Copy, languages: [Language], edition: Edition, hour: @escaping () -> Int, open: @escaping (String, Language) -> Void) {
+    init(lexicon: Lexicon, user: UserStore, copy: Copy, languages: [Language], edition: Edition, hour: @escaping () -> Int, chance: @escaping (Int) -> Int, open: @escaping (String, Language) -> Void) {
         self.lexicon = lexicon
         self.hour = hour
+        self.chance = chance
         self.user = user
         self.copy = copy
         self.languages = languages
@@ -107,13 +113,14 @@ public final class SearchViewModel: Introspectable {
         state.searchInTitle = copy.searchIn
         state.meaningsTitle = copy.meaningsIn
         state.reorderHint = copy.reorderHint
+        greet()
         refresh()
     }
 
     public func send(_ action: Action) {
         switch action {
         case .appear:
-            break
+            if Greeting.Moment(hour: hour()) != moment { greet() }
         case .setQuery(let text):
             state.query = text
         case .toggleSearch(let language):
@@ -136,6 +143,7 @@ public final class SearchViewModel: Introspectable {
         case .returned:
             state.query = ""
             state.isFieldActive = false
+            greet()
         case .setFieldActive(let active):
             // Rien d'autre ne change : relire la base ici faisait attendre le
             // clavier.
@@ -164,6 +172,14 @@ public final class SearchViewModel: Introspectable {
             open(word, language)
         }
         refresh()
+    }
+
+    /// Une autre ligne que celle qu'on vient de lire.
+    private func greet() {
+        let now = Greeting.Moment(hour: hour())
+        let pool = Greeting.pool(now, edition: edition).filter { $0 != greeting }
+        moment = now
+        greeting = pool[min(max(chance(pool.count), 0), pool.count - 1)]
     }
 
     /// Le réglage de la page, borné aux langues de l'édition.
@@ -201,7 +217,7 @@ public final class SearchViewModel: Introspectable {
             keys = (try? lexicon.completionsEverywhere(for: state.query, in: searched)) ?? []
         }
         state.completions = keys.map(row)
-        state.greeting = state.query.isEmpty ? copy.greeting(hour: hour()) : nil
+        state.greeting = state.query.isEmpty ? greeting?.text(copy.ui) : nil
     }
 
     /// L'étiquette de langue ne sert que si les langues se mêlent ; les

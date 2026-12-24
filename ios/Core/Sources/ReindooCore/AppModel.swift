@@ -68,7 +68,7 @@ public final class AppModel: Introspectable {
         let revisits: (String, Language) -> Void = { [weak self] word, language in
             self?.push(word, language, remembers: false)
         }
-        search = SearchViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, edition: edition, hour: hour, open: looksUp)
+        search = SearchViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, edition: edition, hour: hour, chance: chance, open: looksUp)
         // L'entrée d'une carte s'ouvre par-dessus le reel, comme une feuille :
         // un glissement vers le bas, et la même carte est là. Un renvoi
         // suivi depuis l'entrée la remplace.

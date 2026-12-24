@@ -5,6 +5,7 @@ struct SearchView: View {
     let model: SearchViewModel
     @State private var showsSettings = false
     @FocusState private var isTyping: Bool
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let state = model.state
@@ -24,11 +25,14 @@ struct SearchView: View {
                     Image("Logo").resizable().scaledToFit().frame(width: 104)
                         .accessibilityHidden(true)
                     Text(greeting)
-                        .font(.system(.largeTitle, design: .serif))
+                        .font(.system(.title, design: .serif))
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .id(greeting)
+                        .transition(.opacity)
                         .accessibilityIdentifier("search.greeting")
                 }
-                .padding(.horizontal, Theme.margin)
+                .padding(.horizontal, 36)
                 // Il laisse passer le doigt : la page baisse le clavier.
                 .allowsHitTesting(false)
             }
@@ -70,6 +74,10 @@ struct SearchView: View {
                         .presentationCompactAdaptation(.popover)
                 }
             }
+        }
+        // Rouverte le soir, l'app ne dit plus bonjour comme le matin.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.send(.appear) }
         }
         .onAppear {
             model.send(.appear)

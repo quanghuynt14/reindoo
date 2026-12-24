@@ -7,7 +7,7 @@ import Testing
     @Test func typingOffersCompletionsAndSubmitOpensWhatWasTyped() throws {
         let app = try Harness()
         #expect(try app.screen == "search")
-        #expect(try app.state("greeting") == "Chào buổi sáng")
+        #expect(try app.state("greeting", as: String.self) != nil)
 
         try app.do("setQuery", #"{"text":"all"}"#)
         #expect(try app.state("greeting", as: String.self) == nil, "les mots prennent la place du bonjour")
@@ -35,7 +35,7 @@ import Testing
         #expect(try app.screen == "search")
         #expect(try app.state("query") == "", "l'ancien mot part, sans toucher la croix")
         #expect(try app.state("isFieldActive") == false, "le clavier ne remonte pas tout seul")
-        #expect(try app.state("greeting") == "Chào buổi sáng", "le bonjour revient")
+        #expect(try app.state("greeting", as: String.self) != nil, "le bonjour revient")
 
         // Deux entrées plus loin, le retour par glissement fait de même.
         try app.search("aller")
@@ -883,7 +883,8 @@ import Testing
         let tabs: [[String: Any]] = try #require(try app.appState("tabs"))
         #expect(tabs.compactMap { $0["label"] as? String } == [copy.tabSearch, copy.tabReview, copy.tabDialogue, copy.tabHistory])
         #expect(try app.state("prompt") == copy.searchPrompt(.french))
-        #expect(try app.state("greeting") == copy.greeting(hour: 9))
+        let greeting: String = try #require(try app.state("greeting"))
+        #expect(Greeting.pool(.morning, edition: .reindoo).map { $0.text(ui) }.contains(greeting))
 
         try app.search("alller")
         #expect(try app.state("title") == copy.notFound("alller"))
@@ -1001,9 +1002,37 @@ import Testing
         #expect(try app.state("word") == "go")
     }
 
-    @Test(arguments: [(4, "Chào buổi tối"), (5, "Chào buổi sáng"), (12, "Chào buổi trưa"), (17, "Chào buổi chiều"), (18, "Chào buổi tối")])
-    func theGreetingFollowsTheHour(hour: Int, greeting: String) {
-        #expect(Copy(.vietnamese).greeting(hour: hour) == greeting)
+    @Test(arguments: [(4, .night), (5, .morning), (12, .noon), (17, .afternoon), (18, .evening), (23, .night)] as [(Int, Greeting.Moment)])
+    func theHourPicksTheMoment(hour: Int, moment: Greeting.Moment) {
+        #expect(Greeting.Moment(hour: hour) == moment)
+    }
+
+    @Test func everyGreetingIsShortUniqueAndInThreeLanguages() {
+        let lines = Greeting.Moment.allCases.flatMap(Greeting.timed) + Greeting.always + Greeting.betweenLanguages
+        for ui in UILanguage.allCases {
+            let texts = lines.map { $0.text(ui) }
+            #expect(Set(texts).count == texts.count)
+            #expect(texts.allSatisfy { !$0.isEmpty && $0.count <= 85 })
+        }
+        // L'édition Hán n'a ni anglais ni français : pas de jeux entre les deux.
+        #expect(!Greeting.pool(.morning, edition: .han).contains(Greeting.betweenLanguages[0]))
+    }
+
+    @Test func theGreetingChangesOnTheWayBackAndNotUnderTheEyes() throws {
+        let app = try Harness()
+        let first: String = try #require(try app.state("greeting"))
+        try app.do("setFieldActive", #"{"active":true}"#)
+        try app.do("setQuery", #"{"text":"all"}"#)
+        #expect(try app.state("greeting", as: String.self) == nil, "les mots prennent sa place")
+        try app.do("clear")
+        #expect(try app.state("greeting") == first)
+        try app.do("selectTab", #"{"name":"history"}"#)
+        try app.do("selectTab", #"{"name":"search"}"#)
+        #expect(try app.state("greeting") == first)
+        try app.search("aller")
+        try app.do("back")
+        let second: String = try #require(try app.state("greeting"))
+        #expect(second != first)
     }
 }
 
