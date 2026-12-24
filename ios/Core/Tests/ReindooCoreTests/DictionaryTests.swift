@@ -24,7 +24,7 @@ import Testing
         #expect(try app.state("word") == "allumer")
     }
 
-    @Test func comingBackFromAnEntryLeavesAnEmptyFieldReadyToType() throws {
+    @Test func comingBackFromAnEntryEmptiesTheFieldAndLeavesTheKeyboardDown() throws {
         let app = try Harness()
         try app.do("setQuery", #"{"text":"all"}"#)
         try app.do("setFieldActive", #"{"active":true}"#)
@@ -33,7 +33,8 @@ import Testing
         try app.do("back")
         #expect(try app.screen == "search")
         #expect(try app.state("query") == "", "l'ancien mot part, sans toucher la croix")
-        #expect(try app.state("isFieldActive") == true, "le curseur est dans le champ")
+        #expect(try app.state("isFieldActive") == false, "le clavier ne remonte pas tout seul")
+        #expect(try app.state("recents.0.word") == "aller", "le mot qu'on vient de lire est en tête")
 
         // Deux entrées plus loin, le retour par glissement fait de même.
         try app.search("aller")
@@ -42,7 +43,22 @@ import Testing
         #expect(try app.screen == "entry", "un pas en arrière : encore une entrée")
         try app.do("back")
         #expect(try app.state("query") == "")
-        #expect(try app.state("isFieldActive") == true)
+        #expect(try app.state("isFieldActive") == false)
+    }
+
+    @Test func theRowsFollowTheChosenMeaningsWhileTyping() throws {
+        let app = try Harness()
+        try app.do("setQuery", #"{"text":"all"}"#)
+        try app.do("showLanguages", #"{"name":"vietnamese"}"#)
+        let vietnamese: String? = try app.state("completions.0.meanings.0.text")
+        #expect(vietnamese != nil)
+        try app.do("showLanguages", #"{"name":"english"}"#)
+        let english: String? = try app.state("completions.0.meanings.0.text")
+        try app.do("setQuery", #"{"text":"al"}"#)
+        try app.do("setQuery", #"{"text":"all"}"#)
+        #expect(try app.state("completions.0.meanings.0.text") == english, "la mémoire des lignes suit le réglage")
+        try app.do("showLanguages", #"{"name":"vietnamese"}"#)
+        #expect(try app.state("completions.0.meanings.0.text") == vietnamese)
     }
 
     @Test func switchingTabsKeepsTheQuery() throws {

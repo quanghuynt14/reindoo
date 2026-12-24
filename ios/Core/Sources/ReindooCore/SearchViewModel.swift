@@ -7,8 +7,8 @@ import Observation
 public final class SearchViewModel: Introspectable {
     public struct State: Codable, Equatable, Sendable {
         public var query = ""
-        /// Le champ a le curseur, le clavier est levé. Revenir d'une entrée
-        /// le rend vide et prêt : on tape le mot suivant tout de suite.
+        /// Le champ a le curseur, le clavier est levé. Revenir d'une entrée le
+        /// rend vide, clavier baissé : il se lève quand on touche le champ.
         public var isFieldActive = false
         /// La seule langue cochée pour chercher ; nil : plusieurs. On ne
         /// choisit pas avant de taper : le mot dit sa langue.
@@ -88,6 +88,9 @@ public final class SearchViewModel: Introspectable {
     /// Les langues que l'app offre, dans l'ordre de l'édition.
     private let languages: [Language]
     private let edition: Edition
+    /// Les sens des lignes déjà montrées : décoder une entrée coûte, et les
+    /// mêmes mots reviennent à chaque lettre. Vidé quand les langues changent.
+    private var known: [WordKey: [Meaning]] = [:]
     /// La langue du dernier écran « introuvable », quand aucune n'est choisie.
     private var fallback: Language { languages.first ?? .french }
 
@@ -112,7 +115,11 @@ public final class SearchViewModel: Introspectable {
         case .appear:
             break
         case .setQuery(let text):
+            // À chaque lettre, les mots proposés seulement : l'historique ne
+            // bouge pas pendant qu'on tape.
             state.query = text
+            refresh(recents: false)
+            return
         case .toggleSearch(let language):
             change(LanguageChoice.searchKey, search) { $0.toggle(language) }
         case .moveSearch(let from, let to):
@@ -132,9 +139,12 @@ public final class SearchViewModel: Introspectable {
             state.query = ""
         case .returned:
             state.query = ""
-            state.isFieldActive = true
+            state.isFieldActive = false
         case .setFieldActive(let active):
+            // Rien d'autre ne change : relire la base ici faisait attendre le
+            // clavier.
             state.isFieldActive = active
+            return
         case .submit:
             let typed = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !typed.isEmpty else { return }
@@ -179,14 +189,16 @@ public final class SearchViewModel: Introspectable {
     }
 
     /// Tout ce qui se déduit de (saisie, langues, base) se recalcule ici.
-    private func refresh() {
+    private func refresh(recents: Bool = true) {
         let search = self.search
         let searched = search.chosen
         let language = searched.count == 1 ? searched[0] : nil
         state.language = language
         state.prompt = language.map(copy.searchPrompt) ?? copy.searchPromptEverywhere
         state.searchLanguages = options(search)
-        state.meaningLanguages = options(meanings)
+        let meaningOptions = options(meanings)
+        if meaningOptions != state.meaningLanguages { known = [:] }
+        state.meaningLanguages = meaningOptions
         let keys: [WordKey]
         if let language {
             keys = ((try? lexicon.completions(for: state.query, in: language)) ?? []).map { WordKey(language, $0) }
@@ -194,10 +206,12 @@ public final class SearchViewModel: Introspectable {
             keys = (try? lexicon.completionsEverywhere(for: state.query, in: searched)) ?? []
         }
         state.completions = keys.map(row)
-        state.recents = ((try? user.history(limit: 50)) ?? [])
-            .filter { searched.contains($0.key.language) }
-            .prefix(12)
-            .map { row($0.key) }
+        if recents {
+            state.recents = ((try? user.history(limit: 50)) ?? [])
+                .filter { searched.contains($0.key.language) }
+                .prefix(12)
+                .map { row($0.key) }
+        }
         state.emptyMessage = state.query.isEmpty && state.recents.isEmpty ? copy.searchEmpty : nil
     }
 
@@ -205,8 +219,12 @@ public final class SearchViewModel: Introspectable {
     /// sens, toujours, dans les langues cochées.
     private func row(_ key: WordKey) -> Row {
         var row = Row(word: key.word, language: key.language, tag: state.language == nil ? copy.languageTag(key.language) : nil)
-        if let entry = (try? lexicon.entry(key.word, in: key.language)) ?? nil {
+        if let meanings = known[key] {
+            row.meanings = meanings
+        } else if let entry = (try? lexicon.entry(key.word, in: key.language)) ?? nil {
             row.meanings = EntryViewModel.meanings(of: entry, edition: edition, copy: copy, user: user)
+            if known.count > 500 { known = [:] }
+            known[key] = row.meanings
         }
         return row
     }

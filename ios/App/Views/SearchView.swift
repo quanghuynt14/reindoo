@@ -46,8 +46,8 @@ struct SearchView: View {
                 clear: { model.send(.clear) }, submit: { model.send(.submit) }
             )
         }
-        // Revenu d'une entrée, le champ est vide et a le curseur : Core le dit,
-        // le champ suit ; sous le doigt, c'est Core qui l'apprend.
+        // Un mot s'ouvre, le clavier descend : Core le dit, le champ suit ;
+        // sous le doigt, c'est Core qui l'apprend.
         .onChange(of: state.isFieldActive, initial: true) { _, active in
             if isTyping != active { isTyping = active }
         }
@@ -119,13 +119,34 @@ private struct SearchBar: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 50)
-        .background(Color(.secondarySystemBackground), in: .capsule)
-        .overlay(Capsule().strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5))
         .contentShape(.capsule)
         .onTapGesture { isTyping.wrappedValue = true }
+        .modifier(FloatingPill())
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(.bar)
+    }
+}
+
+/// La pilule flotte sur la liste, sans bande grise derrière : le même verre que
+/// la barre d'onglets et le bouton des réglages.
+private struct FloatingPill: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: .capsule)
+        } else {
+            plain(content)
+        }
+        #else
+        plain(content)
+        #endif
+    }
+
+    private func plain(_ content: Content) -> some View {
+        content
+            .background(.regularMaterial, in: .capsule)
+            .overlay(Capsule().strokeBorder(Color(.separator).opacity(0.5), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.1), radius: 10, y: 3)
     }
 }
 
