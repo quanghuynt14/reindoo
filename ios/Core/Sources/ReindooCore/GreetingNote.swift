@@ -42,7 +42,7 @@ struct GreetingNote: Sendable {
             french("jeûner", "jeûner", Greeting("to fast", "se priver de manger", "nhịn ăn")),
         ], story: Greeting(
             "« Dé- » undoes, « jeûner » is to fast. It used to be the morning meal, which is why breakfast is now « petit déjeuner ». English did the same: « break » and « fast ».",
-            "« Dé- » défait, « jeûner » prive de manger. C'était autrefois le repas du matin, d'où le « petit déjeuner ». L'anglais a fait pareil : « break », rompre, et « fast », le jeûne.",
+            "« Dé- » marque la fin, « jeûner », c'est se priver de manger. C'était autrefois le repas du matin, d'où le « petit déjeuner ». L'anglais a fait pareil : « break », rompre, et « fast », le jeûne.",
             "« Dé- » là thôi, « jeûner » là nhịn ăn. Ngày xưa « déjeuner » là bữa sáng, nên bữa sáng bây giờ gọi là « petit déjeuner ». Tiếng Anh cũng thế: « breakfast » là « break », phá, và « fast », nhịn ăn."
         )),
         GreetingNote("blanche", [
@@ -70,13 +70,13 @@ struct GreetingNote: Sendable {
             "Hai từ viết giống nhau nhưng khác gốc. Từ tiếng Anh đến từ « poena », tiếng Latin là hình phạt. Từ tiếng Pháp đến từ « panis », bánh mì."
         )),
         GreetingNote("lapin", [
-            vietnamese("cho leo cây", "cây", Greeting("to stand someone up", "ne pas venir au rendez-vous", "hẹn mà không đến")),
+            vietnamese("cho leo cây", "cây", Greeting("literally: to make someone climb a tree", "littéralement : faire grimper quelqu'un à un arbre", "hẹn mà không đến")),
             french("poser un lapin", "lapin", Greeting("literally: to put down a rabbit", "ne pas venir au rendez-vous", "nghĩa đen: đặt một con thỏ")),
-            english("to stand someone up", "stand", Greeting("literally: to leave someone standing", "littéralement : laisser quelqu'un debout", "nghĩa đen: để ai đứng đó")),
+            english("to stand someone up", "stand", Greeting("to not turn up for a date", "littéralement : laisser quelqu'un debout", "nghĩa đen: để ai đứng đó")),
         ], story: Greeting(
-            "All three are about a date where the other person never shows up. In French: « Il m'a posé un lapin. »",
+            "All three are about a date where the other person never shows up. « Il m'a posé un lapin » means he stood me up.",
             "Les trois parlent d'un rendez-vous où l'autre ne vient pas. En français : « Il m'a posé un lapin. »",
-            "Cả ba đều nói về một cuộc hẹn mà người kia không đến. Tiếng Pháp nói: « Il m'a posé un lapin. »"
+            "Cả ba đều nói về một cuộc hẹn mà người kia không đến. « Il m'a posé un lapin » nghĩa là anh ấy cho tôi leo cây."
         )),
         GreetingNote("pluie", [
             english("it's raining cats and dogs", "rain", Greeting("it's raining very hard", "littéralement : il pleut des chats et des chiens", "nghĩa đen: mưa ra mèo và chó")),
@@ -118,7 +118,7 @@ struct GreetingNote: Sendable {
         ], story: Greeting(
             "Six letters, and all five vowels are in there. The sound gives nothing away: roughly « wah-zoh ».",
             "Six lettres, et les cinq voyelles a, e, i, o, u y sont. À l'oreille, on ne s'en douterait pas : « wazo ».",
-            "Sáu chữ cái mà đủ cả năm nguyên âm a, e, i, o, u. Đọc lên lại chẳng giống mặt chữ: gần như « oa-dô »."
+            "Sáu chữ cái mà đủ cả năm nguyên âm a, e, i, o, u. Đọc lên lại chẳng giống mặt chữ: gần như « oa-zô »."
         )),
         GreetingNote("queue", [
             english("queue", "queue", Greeting("a line of people waiting", "la file d'attente", "hàng người, xếp hàng")),
@@ -146,7 +146,7 @@ struct GreetingNote: Sendable {
         )),
         GreetingNote("canard", [
             vietnamese("cạp cạp", nil, Greeting("what a Vietnamese duck says", "le cri du canard en vietnamien", "tiếng vịt kêu")),
-            french("coin coin", "coin", Greeting("what a French duck says", "le cri du canard", "tiếng vịt kêu")),
+            french("coin coin", nil, Greeting("what a French duck says", "le cri du canard", "tiếng vịt kêu")),
             english("quack", "quack", Greeting("what an English duck says", "le cri du canard en anglais", "tiếng vịt kêu")),
         ], story: Greeting(
             "The ducks all sound the same. It's the listeners who differ. On its own, French « coin » is a corner.",
@@ -171,7 +171,7 @@ struct GreetingNote: Sendable {
             "Khi nói chuyện thân mật, người Pháp hay gọi khoai tây là « patate »."
         )),
         GreetingNote("bifteck", [
-            english("beefsteak", "steak", Greeting("beef and steak", "« beef », le bœuf, et « steak », la tranche", "« beef » là thịt bò, « steak » là miếng thịt")),
+            english("beefsteak", "steak", Greeting("a slice of beef for grilling or frying", "« beef », le bœuf, et « steak », la tranche", "« beef » là thịt bò, « steak » là miếng thịt")),
             french("bifteck", nil, Greeting("steak", "la tranche de bœuf à griller", "miếng thịt bò để rán hay nướng")),
             vietnamese("bít tết", nil, Greeting("steak", "le bifteck au Vietnam", "miếng thịt bò rán")),
         ], story: Greeting(
@@ -180,8 +180,8 @@ struct GreetingNote: Sendable {
             "Người Pháp nghe « beefsteak » rồi viết lại theo tai mình. Người Việt nghe « bifteck » cũng làm y như vậy."
         )),
         GreetingNote("dandelion", [
-            english("dandelion", nil, Greeting("the yellow flower you blow on", "le pissenlit", "hoa bồ công anh")),
-            french("dent de lion", "dent", Greeting("lion's tooth", "l'ancien nom du pissenlit", "răng sư tử")),
+            english("dandelion", nil, Greeting("the yellow flower whose seeds you blow away", "le pissenlit", "hoa bồ công anh")),
+            french("dent de lion", "dent", Greeting("lion's tooth", "un autre nom du pissenlit, plus rare", "răng sư tử")),
             french("pissenlit", nil, Greeting("dandelion, the usual name today", "le nom courant aujourd'hui", "bồ công anh, tên hay dùng bây giờ")),
         ], story: Greeting(
             "The name is about the leaves, jagged like teeth, not the flower.",
@@ -279,9 +279,9 @@ struct GreetingNote: Sendable {
             french("huit jours", "huit", Greeting("a week, literally eight days", "une semaine", "một tuần, nghĩa đen là 8 ngày")),
             english("fortnight", "fortnight", Greeting("two weeks, from « fourteen nights »", "deux semaines, de « quatorze nuits »", "hai tuần, gốc là 14 đêm")),
         ], story: Greeting(
-            "Count both the first day and the last: Monday to the next Monday makes eight days, and one more week makes fifteen.",
-            "On compte le premier jour et le dernier : de lundi à lundi, cela fait huit, et une semaine de plus, quinze.",
-            "Đếm cả ngày đầu lẫn ngày cuối thì từ thứ Hai đến thứ Hai tuần sau là tám ngày, và thêm một tuần nữa là mười lăm."
+            "Nobody is sure why. One explanation is that you count both the first day and the last: Monday to the next Monday makes eight, and one more week makes fifteen.",
+            "On ne sait pas au juste pourquoi. Une explication : on compterait le premier jour et le dernier. De lundi à lundi, cela fait huit, et une semaine de plus, quinze.",
+            "Không ai chắc vì sao. Có người giải thích là đếm cả ngày đầu lẫn ngày cuối: từ thứ Hai đến thứ Hai tuần sau là tám ngày, thêm một tuần nữa là mười lăm."
         )),
         GreetingNote("poisson", [
             french("poisson", "poisson", Greeting("fish", "l'animal qui nage", "con cá")),
@@ -296,9 +296,9 @@ struct GreetingNote: Sendable {
             french("chauve", "chauve", Greeting("bald", "sans cheveux", "hói")),
             french("souris", "souris", Greeting("mouse", "le petit rongeur", "con chuột")),
         ], story: Greeting(
-            "This « chauve » may be an old word for an owl that drifted into « bald ». Scholars aren't certain.",
-            "Ce « chauve » est peut-être un vieux mot pour la chouette, déformé avec le temps. Les spécialistes n'en sont pas certains.",
-            "« Chauve » ở đây có lẽ là một từ cổ chỉ con cú, lâu ngày đọc lệch thành « hói ». Các nhà nghiên cứu vẫn chưa chắc."
+            "The name is over a thousand years old and its origin is still debated. It probably does mean « bald mouse », though some think it began with an old word for an owl.",
+            "Le nom a plus de mille ans et son origine reste discutée. C'est sans doute bien « chauve », mais certains y voient un vieux mot pour la chouette.",
+            "Tên này đã có từ hơn nghìn năm, gốc vẫn còn bàn cãi. Có lẽ đúng là « chuột hói », nhưng có người cho rằng ban đầu là một từ cổ chỉ con cú."
         )),
         GreetingNote("escalier", [
             french("l'esprit de l'escalier", "esprit", Greeting("thinking of the perfect reply too late", "trouver la bonne réponse trop tard", "nghĩ ra câu đáp hay khi đã quá muộn")),
@@ -307,7 +307,7 @@ struct GreetingNote: Sendable {
         ], story: Greeting(
             "The idea is from the writer Diderot, in the 18th century: caught out by a remark, he only found his answer at the bottom of the stairs.",
             "L'idée vient de Diderot, au XVIIIe siècle : pris de court, il ne retrouvait ses moyens qu'au bas de l'escalier.",
-            "Ý này là của nhà văn Diderot, thế kỷ 18: bị hỏi khó, ông chỉ tìm ra câu trả lời khi đã xuống đến chân cầu thang."
+            "Ý này là của nhà văn Diderot, thế kỷ 18: bị người ta nói một câu đến cứng họng, ông chỉ hoàn hồn khi đã xuống đến chân cầu thang."
         )),
         GreetingNote("crayon", [
             english("crayon", "crayon", Greeting("a stick of coloured wax", "le crayon de cire", "bút sáp màu")),
@@ -327,7 +327,7 @@ struct GreetingNote: Sendable {
             "Lịch La Mã thời xưa bắt đầu từ tháng Ba, nên tháng này đứng thứ bảy. « October », « November », « December » cũng vậy: tám, chín, mười."
         )),
         GreetingNote("court", [
-            vietnamese("ngắn, dài", "ngắn", Greeting("« short » has four letters, « long » has three", "« court » a quatre lettres, « long » en a trois", "bốn chữ cái, ba chữ cái")),
+            vietnamese("ngắn, dài", "ngắn", Greeting("« ngắn », short, has four letters, « dài », long, has three", "« ngắn », court, a quatre lettres, « dài », long, en a trois", "bốn chữ cái, ba chữ cái")),
             english("short, long", "short", Greeting("five letters, four letters", "cinq lettres, quatre lettres", "năm chữ cái, bốn chữ cái")),
             french("court, long", "court", Greeting("five letters, four letters", "cinq lettres, quatre lettres", "năm chữ cái, bốn chữ cái")),
         ], story: Greeting(
