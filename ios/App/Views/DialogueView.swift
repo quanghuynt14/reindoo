@@ -9,9 +9,6 @@ private let pencil = Color(red: 0.2, green: 0.13, blue: 0.11)
 private let sky = Color(red: 0.02, green: 0.42, blue: 0.72)
 private let skyLine = Color(red: 0.36, green: 0.72, blue: 0.96)
 
-/// L'anneau plein.
-private let ready = Color(red: 0.16, green: 0.68, blue: 0.33)
-
 /// Une conversation plein écran, dès l'ouverture de l'onglet. Les répliques
 /// dites défilent comme une messagerie. En bas, le doigt monte : la suivante
 /// arrive. Il part à gauche : l'histoire suivante ; à droite : celle d'avant.
@@ -148,7 +145,7 @@ struct DialogueView: View {
         guard let drag = meter.drag else { return }
         if meter.fill != drag.ring {
             meter.fill = drag.ring
-            // L'anneau reste plein et vert pendant que la liste descend ; le
+            // L'anneau reste plein pendant que la liste descend ; le
             // doigt qui se lève le vide.
             if drag.isFull { openStories() }
         }
@@ -337,7 +334,7 @@ private final class PullMeter {
 }
 
 /// Le titre et ses traits. Quand on tire, l'anneau prend leur place, à même le
-/// décor : un tour, il est vert, et la liste descend.
+/// décor : un tour, et la liste descend.
 private struct StoryHeader: View {
     let state: DialogueViewModel.State
     let meter: PullMeter
@@ -345,7 +342,6 @@ private struct StoryHeader: View {
     let advance: () -> Void
 
     var body: some View {
-        let isFull = meter.fill >= 1
         let shown = min(1, meter.fill * 5)
 
         VStack(alignment: .leading, spacing: 10) {
@@ -366,7 +362,7 @@ private struct StoryHeader: View {
             Circle().stroke(pencil.opacity(0.18), lineWidth: 3)
                 .overlay {
                     Circle().trim(from: 0, to: meter.fill)
-                        .stroke(isFull ? ready : pencil, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .stroke(pencil, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
                 .frame(width: 28, height: 28)
