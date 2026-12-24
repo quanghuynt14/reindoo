@@ -100,7 +100,8 @@ struct DialogueView: View {
         .onChange(of: state.bubbles.last?.id) { _, _ in read(model.state.bubbles.last) }
         .onDisappear { Speaker.shared.stop() }
         .sensoryFeedback(.selection, trigger: state.bubbles.count)
-        .sensoryFeedback(.impact, trigger: state.isStoryListOpen)
+        // Seulement quand elle s'ouvre : la refermer est un geste ordinaire.
+        .sensoryFeedback(.impact, trigger: state.isStoryListOpen) { _, isOpen in isOpen }
         .sheet(isPresented: Binding(
             get: { model.state.phrase != nil || model.state.isListOpen },
             set: { if !$0 { model.send(.closeList) } }
@@ -139,6 +140,7 @@ struct DialogueView: View {
                 atTop: edges.top, atBottom: edges.bottom || isCatchingUp, onHeader: point.start.y < headerBottom
             )
             meter.began = .now
+            meter.isOnHeader = point.start.y < headerBottom
             isCatchingUp = false
         }
         meter.drag?.move(x: point.translation.x, y: point.translation.y, after: Date.now.timeIntervalSince(meter.began))
@@ -149,6 +151,7 @@ struct DialogueView: View {
             // doigt qui se lève le vide.
             if drag.isFull { openStories() }
         }
+        if drag.isSideways == false, meter.isOnHeader { meter.tug = PullMeter.give(point.translation.y) }
         if drag.isSideways == true {
             if !isSideways { isSideways = true }
             pull = point.translation.x * 0.5
@@ -176,6 +179,7 @@ struct DialogueView: View {
         withAnimation(Self.pace) {
             pull = 0
             meter.fill = 0
+            meter.tug = 0
         }
     }
 
@@ -246,6 +250,10 @@ struct DialogueView: View {
                 } action: { _, now in
                     edges = now
                 }
+                // En haut, la discussion descend avec le doigt : le titre suit.
+                .onScrollGeometryChange(for: CGFloat.self) { max(0, -$0.contentOffset.y - $0.contentInsets.top) } action: { _, now in
+                    meter.overscroll = now
+                }
                 .onScrollPhaseChange { _, phase in
                     // L'élan du doigt a pu couper la descente : on la finit.
                     guard phase == .idle, isCatchingUp else { return }
@@ -262,6 +270,13 @@ struct DialogueView: View {
         .mask {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                Color.black
+            }
+        }
+        .modifier(Tugged(meter: meter))
+        // Tirée vers le bas, elle ne passe pas sur les boutons.
+        .mask {
+            VStack(spacing: 0) {
                 Color.black
                 LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 12)
             }
@@ -323,18 +338,36 @@ struct DialogueView: View {
     }
 }
 
-/// L'anneau, de 0 à 1. À part, pour que seul le haut se redessine sous le doigt.
+/// Ce que le doigt fait à la page. À part, pour que seul ce qui bouge se
+/// redessine : `fill` est l'anneau, de 0 à 1.
 @MainActor
 @Observable
 private final class PullMeter {
     var fill = 0.0
+    /// De combien la discussion, tirée au-delà de son début, est descendue.
+    var overscroll: CGFloat = 0
+    /// Tirée par le titre, la discussion ne défile pas : on la descend.
+    var tug: CGFloat = 0
+    @ObservationIgnored var isOnHeader = false
     /// Le geste en cours. Personne ne l'observe : il change à chaque point.
     @ObservationIgnored var drag: DialogueDrag?
     @ObservationIgnored var began = Date.distantPast
+
+    /// La résistance d'un défilement au-delà du bord : les deux gestes ont la
+    /// même main.
+    static func give(_ y: CGFloat) -> CGFloat {
+        let height: CGFloat = 600
+        return y <= 0 ? 0 : (1 - 1 / (y * 0.55 / height + 1)) * height
+    }
 }
 
-/// Le titre et ses traits. Quand on tire, l'anneau prend leur place, à même le
-/// décor : un tour, et la liste descend.
+private struct Tugged: ViewModifier {
+    let meter: PullMeter
+    func body(content: Content) -> some View { content.offset(y: meter.tug) }
+}
+
+/// Le titre et ses traits. Quand on tire, ils descendent avec la discussion, et
+/// l'anneau paraît au-dessus, à même le décor : un tour, et la liste descend.
 private struct StoryHeader: View {
     let state: DialogueViewModel.State
     let meter: PullMeter
@@ -357,7 +390,7 @@ private struct StoryHeader: View {
             .background(paper.opacity(0.85), in: .rect(cornerRadius: 14))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .opacity(1 - shown)
+        .offset(y: meter.overscroll + meter.tug)
         .overlay(alignment: .top) {
             Circle().stroke(pencil.opacity(0.18), lineWidth: 3)
                 .overlay {
@@ -527,7 +560,7 @@ private struct StoryList: View {
             handle
         }
         .background(paper)
-        .clipShape(.rect(cornerRadius: 36, style: .continuous))
+        .clipShape(.rect(cornerRadius: 38, style: .continuous))
         .padding(8)
         .offset(y: lift)
         .onChange(of: isLifting) { _, lifting in
@@ -561,8 +594,10 @@ private struct StoryList: View {
     /// toucher referme aussi.
     private var handle: some View {
         Button(action: close) {
-            Capsule().fill(pencil.opacity(0.3)).frame(width: 36, height: 5)
-                .frame(maxWidth: .infinity).frame(height: 40)
+            Capsule().fill(pencil.opacity(0.3)).frame(width: 58, height: 4)
+                // Aux mesures de la feuille des tournures : contre le bord.
+                .padding(.bottom, 6)
+                .frame(maxWidth: .infinity).frame(height: 40, alignment: .bottom)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
