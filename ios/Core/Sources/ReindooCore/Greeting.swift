@@ -93,7 +93,7 @@ struct Greeting: Equatable, Sendable {
             Greeting("A sleepless night is a white night, in French and in Vietnamese.", "Une nuit blanche est blanche en vietnamien aussi.", "Thức trắng đêm, người Pháp cũng gọi là đêm trắng."),
             Greeting("At this hour it's just you, me and a question mark that can't sleep.", "À cette heure, il n'y a plus que vous, moi et un point d'interrogation.", "Giờ này chỉ còn bạn, tôi và một dấu hỏi chưa ngủ."),
             Greeting("Nobody needs a reason to look up a word at night. I won't ask.", "Un mot cherché la nuit se passe d'explication. Je ne demande rien.", "Tra từ giữa đêm thì không cần lý do. Không ai hỏi đâu."),
-            Greeting("It's so dark that I just said good night to b and called it d.", "Il fait si noir que j'ai pris le b pour le d. Il a été poli.", "Tối quá, chúc chữ b ngủ ngon mà gọi nhầm là d."),
+            Greeting("On a night this quiet, even turning a page calls for tiptoes.", "Par une nuit si calme, on tourne les pages sur la pointe des pieds.", "Đêm yên thế này, lật trang cũng phải rón rén."),
             Greeting("Owls stay up because they're owls. I'm just in the middle of a page.", "Le hibou veille parce qu'il est hibou. Moi, je finis ma page.", "Cú thức vì nó là cú. Tôi thức vì đang đọc dở."),
             Greeting("Can't sleep? Try a grammar book. Nobody makes it past page two.", "Pour dormir, essayez la grammaire. Personne ne dépasse la page deux.", "Khó ngủ thì đọc ngữ pháp. Chưa ai qua nổi trang hai."),
         ]
