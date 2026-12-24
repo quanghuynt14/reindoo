@@ -110,6 +110,60 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(field.exists)
     }
 
+    /// Toutes les histoires : on tire longtemps vers le bas, on choisit, on
+    /// remonte la barre. Un coup de doigt, lui, ne fait que reculer.
+    func testPullingDownOpensTheListOfStories() {
+        let app = launch("-fixture", "sample", "-tab", "dialogue")
+        let first = app.staticTexts["C'est ma lampe, ça"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        let second = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Dix minutes'")).firstMatch
+        let row = app.buttons["dialogue.story.0"]
+        let bar = app.buttons["dialogue.stories.close"]
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        func pull(to end: Double) {
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)), withVelocity: 250, thenHoldForDuration: 0.1)
+        }
+
+        // Les deux boutons sont en bas, celui de l'histoire suivante n'est plus.
+        XCTAssertGreaterThan(app.buttons["dialogue.list"].frame.midY, app.frame.height * 0.7)
+        XCTAssertGreaterThan(app.buttons["dialogue.gloss"].frame.midY, app.frame.height * 0.7)
+        XCTAssertLessThan(app.buttons["dialogue.gloss"].frame.maxY, app.tabBars.firstMatch.frame.minY)
+        XCTAssertFalse(app.buttons["dialogue.skip"].exists)
+
+        app.swipeUp()
+        XCTAssertTrue(second.waitForExistence(timeout: 3))
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(second.waitForNonExistence(timeout: 3), "un coup de doigt recule d'une réplique")
+        XCTAssertFalse(row.exists, "et n'ouvre pas la liste")
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(first.exists, "au début, rien au-dessus")
+
+        app.swipeUp()
+        XCTAssertTrue(second.waitForExistence(timeout: 3))
+        pull(to: 0.48)
+        XCTAssertFalse(row.waitForExistence(timeout: 1), "lâchée trop tôt, la liste ne descend pas")
+        XCTAssertTrue(second.exists, "et l'histoire ne bouge pas")
+
+        pull(to: 0.75)
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "tirer longtemps ouvre la liste")
+        XCTAssertTrue(bar.isHittable)
+        snap("dialogue-stories")
+        let grab = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grab.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+        XCTAssertTrue(row.waitForNonExistence(timeout: 3), "pousser la barre referme la liste")
+        XCTAssertTrue(second.exists, "la place est gardée")
+
+        pull(to: 0.75)
+        let other = app.buttons["dialogue.story.1"]
+        XCTAssertTrue(other.waitForExistence(timeout: 3))
+        other.tap()
+        XCTAssertTrue(app.staticTexts["Cinq minutes"].waitForExistence(timeout: 3), "l'histoire choisie")
+        XCTAssertTrue(row.waitForNonExistence(timeout: 3))
+        app.swipeRight()
+        XCTAssertTrue(first.waitForExistence(timeout: 3), "à droite, celle qu'on vient de quitter")
+        XCTAssertTrue(second.exists)
+    }
+
     /// L'onglet des conversations : vers le haut on avance, à gauche on passe.
     func testTheStoriesMoveUnderTheFinger() {
         let app = launch("-fixture", "sample", "-tab", "dialogue")
@@ -145,6 +199,8 @@ final class GestureTests: XCTestCase {
         for _ in 0..<10 { app.swipeUp() }
         let recap = app.buttons["dialogue.recap.0"]
         XCTAssertTrue(recap.waitForExistence(timeout: 3), "après la dernière réplique, les tournures")
+        app.swipeUp()
+        XCTAssertTrue(recap.exists, "vers le haut, on ne change plus d'histoire")
         snap("dialogue-recap")
         recap.tap()
         XCTAssertTrue(app.staticTexts["Le plombier nous a encore posé un lapin ce matin."].waitForExistence(timeout: 3), "une tournure s'ouvre")

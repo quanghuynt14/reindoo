@@ -37,7 +37,7 @@ struct DialogueTests {
         #expect(try app.state("hint") == Harness.copy.dialogueHint)
     }
 
-    @Test func swipingUpTellsTheStoryThenItsPhrasesThenTheNextOne() throws {
+    @Test func swipingUpTellsTheStoryThenItsPhrasesAndStopsThere() throws {
         let app = try open()
         let story = Dialogue.all[0]
         for count in 2...story.lines.count {
@@ -47,14 +47,16 @@ struct DialogueTests {
         #expect(try app.state("recap", as: [[String: Any]].self) == nil)
         try app.do("advance")
         #expect(try app.state("recap", as: [[String: Any]].self)?.count == story.phrases.count)
+        #expect(try app.state("hint") == Harness.copy.dialogueNextStory)
+        // Encore vers le haut : rien. On ne change d'histoire que de côté.
         try app.do("advance")
-        #expect(try app.state("id") == Dialogue.all[1].id)
-        #expect(try bubbles(app).count == 1)
-
-        // Et le chemin inverse : les tournures de l'histoire d'avant.
-        try app.do("rewind")
         #expect(try app.state("id") == story.id)
         #expect(try app.state("recap", as: [[String: Any]].self) != nil)
+
+        // Et le chemin inverse, réplique par réplique.
+        try app.do("rewind")
+        #expect(try app.state("recap", as: [[String: Any]].self) == nil)
+        #expect(try bubbles(app).count == story.lines.count)
     }
 
     @Test func rewindingFromTheVeryStartGoesNowhere() throws {
@@ -62,6 +64,43 @@ struct DialogueTests {
         try app.do("rewind")
         #expect(try app.state("id") == Dialogue.all[0].id)
         #expect(try bubbles(app).count == 1)
+        // Pas davantage dans une autre histoire.
+        try app.do("skip")
+        try app.do("rewind")
+        #expect(try app.state("id") == Dialogue.all[1].id)
+        #expect(try bubbles(app).count == 1)
+    }
+
+    @Test func theListHoldsEveryStoryAndOpensTheOneChosen() throws {
+        let app = try open()
+        try app.do("advance")
+        try app.do("openStories")
+        #expect(try app.state("isStoryListOpen") == true)
+        #expect(try app.state("stories", as: [[String: Any]].self)?.count == Dialogue.all.count)
+        #expect(try app.state("stories.0.isCurrent") == true)
+        #expect(try app.state("stories.5.title") == Dialogue.all[5].title)
+        #expect(try app.state("stories.5.gloss") == Dialogue.all[5].vi)
+        try app.do("closeStories")
+        #expect(try app.state("isStoryListOpen") == false)
+        #expect(try bubbles(app).count == 2, "l'histoire n'a pas bougé")
+
+        try app.do("openStories")
+        try app.do("openStory", #"{"id":5}"#)
+        #expect(try app.state("isStoryListOpen") == false)
+        #expect(try app.state("id") == Dialogue.all[5].id)
+        #expect(try app.state("stories.5.isCurrent") == true)
+        // À droite : celle qu'on vient de quitter, pas la voisine dans la liste.
+        try app.do("previous")
+        #expect(try app.state("id") == Dialogue.all[0].id)
+        #expect(try bubbles(app).count == 2)
+
+        // Choisir celle qu'on lit déjà referme la liste, sans rien perdre.
+        try app.do("openStories")
+        try app.do("openStory", #"{"id":0}"#)
+        #expect(try app.state("isStoryListOpen") == false)
+        #expect(try bubbles(app).count == 2)
+        try app.do("openStory", #"{"id":9999}"#)
+        #expect(try app.state("id") == Dialogue.all[0].id)
     }
 
     @Test func skippingNeverHitsAWall() throws {
@@ -97,7 +136,8 @@ struct DialogueTests {
 
     @Test func aFinishedStoryStartsAgainWhenItComesBackAround() throws {
         let app = try open()
-        for _ in 0..<(Dialogue.all[0].lines.count + 1) { try app.do("advance") }
+        for _ in 0..<Dialogue.all[0].lines.count { try app.do("advance") }
+        try app.do("skip")
         #expect(try app.state("id") == Dialogue.all[1].id)
         for _ in 1..<Dialogue.all.count { try app.do("skip") }
         #expect(try app.state("id") == Dialogue.all[0].id)
