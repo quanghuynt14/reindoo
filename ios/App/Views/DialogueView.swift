@@ -508,7 +508,7 @@ private struct BubbleRow: View {
                         }
                         if isLast {
                             Spacer(minLength: 0)
-                            Button(action: listen) label: {
+                            Button(action: listen) {
                                 Hand.glyph(.speaker, size: 20).frame(width: 44, height: 24, alignment: .bottomTrailing)
                                     // Petit à l'œil, large sous le doigt.
                                     .contentShape(Rectangle().inset(by: -10))
