@@ -394,7 +394,8 @@ private struct StoryHeader: View {
     let advance: () -> Void
 
     var body: some View {
-        let shown = min(1, meter.fill * 5)
+        let shown = min(1, meter.fill * 12)
+        let moved = meter.overscroll + meter.tug
 
         VStack(alignment: .leading, spacing: 10) {
             progress
@@ -409,7 +410,7 @@ private struct StoryHeader: View {
             .background(paper.opacity(0.85), in: .rect(cornerRadius: 14))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .offset(y: meter.overscroll + meter.tug)
+        .offset(y: moved)
         .overlay(alignment: .top) {
             Circle().stroke(pencil.opacity(0.18), lineWidth: 3)
                 .overlay {
@@ -418,6 +419,9 @@ private struct StoryHeader: View {
                         .rotationEffect(.degrees(-90))
                 }
                 .frame(width: 28, height: 28)
+                // Il paraît dès le premier mouvement : au-dessus des traits, tant
+                // qu'ils ne sont pas assez descendus pour lui laisser la place.
+                .offset(y: min(0, moved - 36))
                 .opacity(shown)
                 .accessibilityHidden(true)
         }

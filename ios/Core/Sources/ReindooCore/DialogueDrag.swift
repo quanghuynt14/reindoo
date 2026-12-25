@@ -6,17 +6,18 @@ import Foundation
 public struct DialogueDrag: Equatable, Sendable {
     public enum Outcome: Equatable, Sendable { case advance, skip, previous }
 
-    /// Un coup de doigt dure moins que cela : il ne remplit pas l'anneau.
+    /// Un coup de doigt dure moins que cela : l'anneau le suit, sans se fermer.
     static let flick = 0.25
+    static let almost = 0.95
+    /// Où l'anneau commence : aussitôt que le geste est sûr.
+    static let start = 10.0
     /// Ce que le doigt parcourt pour faire le tour de l'anneau.
-    static let fullPull = 150.0
+    static let fullPull = 160.0
 
     private let canPull: Bool
     private let canAdvance: Bool
     /// Décidé aux premiers points, puis gardé : on ne tourne pas l'histoire en lisant.
     public private(set) var isSideways: Bool?
-    /// Où était le doigt quand l'anneau a commencé.
-    private var origin: Double?
     /// Un seul tour, de 0 à 1. Plein, il le reste : la liste s'ouvre aussitôt,
     /// sans attendre que le doigt se lève.
     public private(set) var ring = 0.0
@@ -33,8 +34,7 @@ public struct DialogueDrag: Equatable, Sendable {
     public mutating func move(x: Double, y: Double, after seconds: Double) {
         if isSideways == nil, max(abs(x), abs(y)) >= 8 { isSideways = abs(x) > abs(y) }
         guard isSideways == false, canPull, !isFull else { return }
-        if origin == nil, y > 0, seconds > Self.flick { origin = min(max(y, 50), 160) }
-        if let origin { ring = min(1, max(0, (y - origin) / Self.fullPull)) }
+        ring = min(seconds > Self.flick ? 1 : Self.almost, max(0, (y - Self.start) / Self.fullPull))
     }
 
     /// Le doigt se lève. `speed` en points par seconde : un coup bref compte

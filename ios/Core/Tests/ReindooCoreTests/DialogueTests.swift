@@ -75,13 +75,14 @@ struct DialogueTests {
 
     @Test func theRingTurnsOnceThenTheListOpens() {
         let top = DialogueDrag(atTop: true, atBottom: false)
-        let half = drag(top, y: 130)
+        let half = drag(top, y: 90)
         #expect(half.ring > 0.3 && half.ring < 0.8)
+        #expect(drag(top, y: 30, seconds: 0.1).ring > 0, "l'anneau paraît aussitôt")
         #expect(half.outcome == nil, "lâché trop tôt, rien")
         #expect(drag(top, y: 240).ring == 1)
         #expect(drag(top, y: 240).outcome == nil, "la liste est déjà là quand le doigt se lève")
         #expect(drag(top, y: 500).ring == 1, "un seul tour")
-        #expect(drag(top, y: 300, seconds: 0.2, speed: 1500).ring == 0, "un coup de doigt n'ouvre pas la liste")
+        #expect(drag(top, y: 300, seconds: 0.2, speed: 1500).ring < 1, "un coup de doigt n'ouvre pas la liste")
         let middle = DialogueDrag(atTop: false, atBottom: false)
         #expect(drag(middle, y: 400).ring == 0, "au milieu, on défile")
         #expect(drag(DialogueDrag(atTop: false, atBottom: false, onHeader: true), y: 240).ring == 1, "du titre, toujours")
