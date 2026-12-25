@@ -49,11 +49,26 @@ public struct Example: Codable, Equatable, Sendable {
     public var targetTranslation: String
     /// La lecture d'une phrase chinoise. Rien ailleurs.
     public var pinyin: String?
+    /// La même phrase dans la troisième langue : l'anglais d'un exemple
+    /// Việt–Pháp. Rien ailleurs.
+    public var also: String?
 
-    public init(sourceSentence: String, targetTranslation: String, pinyin: String? = nil) {
+    public init(sourceSentence: String, targetTranslation: String, pinyin: String? = nil, also: String? = nil) {
         self.sourceSentence = sourceSentence
         self.targetTranslation = targetTranslation
         self.pinyin = pinyin?.isEmpty == false ? pinyin : nil
+        self.also = also?.isEmpty == false ? also : nil
+    }
+
+    /// L'exemple tel qu'on le montre : la langue du sens d'abord, l'autre
+    /// dessous si elle est cochée. Sans traduction dans la langue demandée,
+    /// on garde celle qu'on a.
+    func arranged(alsoFirst: Bool, both: Bool) -> Example {
+        guard let also else { return self }
+        var shown = self
+        if alsoFirst { shown.targetTranslation = also }
+        shown.also = both ? (alsoFirst ? targetTranslation : also) : nil
+        return shown
     }
 
     /// La phrase chinoise est la traduction : sous un mot vietnamien, « Tôi

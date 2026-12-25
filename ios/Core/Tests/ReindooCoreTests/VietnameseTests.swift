@@ -76,6 +76,36 @@ import Testing
         #expect(try app.state("senses.3.language") == "english")
     }
 
+    @Test func anExampleCarriesItsEnglishUnderTheFrench() throws {
+        let app = try vietnamese()
+        try app.search("đẹp")
+        #expect(try app.state("senses.0.examples.0.targetTranslation") == "Elle est très belle.")
+        #expect(try app.state("senses.0.examples.0.also") == "She is very pretty.")
+    }
+
+    @Test func anExampleFollowsTheLanguagesShown() {
+        let example = Example(sourceSentence: "Cô ấy đẹp lắm.", targetTranslation: "Elle est très belle.", also: "She is very pretty.")
+        // L'anglais devant, puis seul ; le français seul.
+        let first = example.arranged(alsoFirst: true, both: true)
+        #expect(first.targetTranslation == "She is very pretty." && first.also == "Elle est très belle.")
+        let alone = example.arranged(alsoFirst: true, both: false)
+        #expect(alone.targetTranslation == "She is very pretty." && alone.also == nil)
+        let french = example.arranged(alsoFirst: false, both: false)
+        #expect(french.targetTranslation == "Elle est très belle." && french.also == nil)
+        // Pas encore d'anglais : la phrase garde son français.
+        let bare = Example(sourceSentence: "Đẹp!", targetTranslation: "C'est beau !")
+        #expect(bare.arranged(alsoFirst: true, both: false) == bare)
+    }
+
+    @Test func aPackedExampleKeepsItsEnglishAndItsPinyin() {
+        let examples = [
+            Example(sourceSentence: "a", targetTranslation: "b"),
+            Example(sourceSentence: "a", targetTranslation: "b", pinyin: "c"),
+            Example(sourceSentence: "a", targetTranslation: "b", also: "d"),
+        ]
+        #expect(PackedSense(Sense(explain: "x", exampleSentences: examples)).sense.exampleSentences == examples)
+    }
+
     @Test func anEnglishOnlyWordHasOneLineAndNoTags() throws {
         let app = try vietnamese()
         try app.search("nợ")

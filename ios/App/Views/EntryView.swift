@@ -322,6 +322,12 @@ private struct SenseRow: View {
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
+                            // La même phrase dans l'autre langue cochée.
+                            if let also = example.also {
+                                Text(also)
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)

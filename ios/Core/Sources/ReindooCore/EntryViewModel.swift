@@ -540,7 +540,9 @@ public final class EntryViewModel: Introspectable, Identifiable {
                 language: part.language, category: category, explain: explain,
                 also: part.also?.text, alsoTag: part.also.map { copy.languageTag($0.language) },
                 note: part.own && !french ? nil : part.sense.note,
-                examples: part.sense.exampleSentences,
+                examples: part.sense.exampleSentences.map {
+                    $0.arranged(alsoFirst: part.own && part.language == third, both: part.also != nil)
+                },
                 synonymsTitle: copy.synonyms, synonyms: part.sense.synonyms,
                 antonymsTitle: copy.antonyms, antonyms: part.sense.antonyms
             )

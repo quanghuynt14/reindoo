@@ -71,7 +71,7 @@ struct PackedSense: Codable {
     var e: String        // explain
     var y: [String]?     // synonyms
     var n: [String]?     // antonyms
-    var x: [[String]]?   // exemples : [phrase, traduction] ou [phrase, traduction, pinyin]
+    var x: [[String]]?   // exemples : [phrase, traduction], puis le pinyin (vide s'il manque), puis l'anglais
     var o: String?       // note
     var r: Bool?         // vrai : entrée reindoo
     var g: String?       // le même sens en anglais (entrées reindoo)
@@ -80,17 +80,26 @@ struct PackedSense: Codable {
         e = sense.explain
         y = sense.synonyms.isEmpty ? nil : sense.synonyms
         n = sense.antonyms.isEmpty ? nil : sense.antonyms
-        x = sense.exampleSentences.isEmpty ? nil : sense.exampleSentences.map { [$0.sourceSentence, $0.targetTranslation] + ($0.pinyin.map { [$0] } ?? []) }
+        x = sense.exampleSentences.isEmpty ? nil : sense.exampleSentences.map(Self.pack)
         o = sense.note?.isEmpty == false ? sense.note : nil
         r = sense.isOwn ? true : nil
         g = sense.en?.isEmpty == false ? sense.en : nil
+    }
+
+    private static func pack(_ example: Example) -> [String] {
+        let pair = [example.sourceSentence, example.targetTranslation]
+        if let also = example.also { return pair + [example.pinyin ?? "", also] }
+        return pair + (example.pinyin.map { [$0] } ?? [])
     }
 
     var sense: Sense {
         Sense(
             explain: e, synonyms: y ?? [], antonyms: n ?? [],
             exampleSentences: (x ?? []).compactMap { pair in
-                pair.count >= 2 ? Example(sourceSentence: pair[0], targetTranslation: pair[1], pinyin: pair.count > 2 ? pair[2] : nil) : nil
+                pair.count >= 2 ? Example(
+                    sourceSentence: pair[0], targetTranslation: pair[1],
+                    pinyin: pair.count > 2 ? pair[2] : nil, also: pair.count > 3 ? pair[3] : nil
+                ) : nil
             },
             note: o, source: r == true ? Sense.own : nil, en: g
         )
