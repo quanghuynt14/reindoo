@@ -77,7 +77,7 @@ struct DialogueTests {
         let top = DialogueDrag(atTop: true, atBottom: false)
         let half = drag(top, y: 90)
         #expect(half.ring > 0.3 && half.ring < 0.8)
-        #expect(drag(top, y: 30, seconds: 0.1).ring > 0, "l'anneau paraît aussitôt")
+        #expect(drag(top, y: 10, seconds: 0.1).ring > 0, "l'anneau paraît aussitôt")
         #expect(half.outcome == nil, "lâché trop tôt, rien")
         #expect(drag(top, y: 240).ring == 1)
         #expect(drag(top, y: 240).outcome == nil, "la liste est déjà là quand le doigt se lève")
@@ -86,6 +86,19 @@ struct DialogueTests {
         let middle = DialogueDrag(atTop: false, atBottom: false)
         #expect(drag(middle, y: 400).ring == 0, "au milieu, on défile")
         #expect(drag(DialogueDrag(atTop: false, atBottom: false, onHeader: true), y: 240).ring == 1, "du titre, toujours")
+
+        // Le doigt ramène la discussion en haut, puis continue : l'anneau part
+        // de là, sans qu'il se relève.
+        var reading = DialogueDrag(atTop: false, atBottom: true)
+        reading.move(x: 0, y: 200, after: 0.5)
+        #expect(reading.ring == 0)
+        reading.move(x: 0, y: 210, after: 0.6, atTop: true)
+        reading.move(x: 0, y: 220, after: 0.65, atTop: true)
+        #expect(reading.ring > 0 && reading.ring < 0.1)
+        reading.move(x: 0, y: 400, after: 0.7, atTop: true)
+        #expect(!reading.isFull, "un élan arrivé en haut n'ouvre pas la liste")
+        reading.move(x: 0, y: 400, after: 1.2, atTop: true)
+        #expect(reading.isFull)
 
         // Plein, il le reste, et le doigt qui remonte ne demande plus rien.
         var full = DialogueDrag(atTop: true, atBottom: true)

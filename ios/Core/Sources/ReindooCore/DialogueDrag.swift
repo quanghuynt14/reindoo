@@ -9,12 +9,13 @@ public struct DialogueDrag: Equatable, Sendable {
     /// Un coup de doigt dure moins que cela : l'anneau le suit, sans se fermer.
     static let flick = 0.25
     static let almost = 0.95
-    /// Où l'anneau commence : aussitôt que le geste est sûr.
-    static let start = 10.0
     /// Ce que le doigt parcourt pour faire le tour de l'anneau.
-    static let fullPull = 160.0
+    static let fullPull = 170.0
 
-    private let canPull: Bool
+    /// D'où l'anneau se compte : le point et l'instant où le doigt a tenu le
+    /// haut de la discussion. Rien tant qu'il n'y est pas arrivé.
+    private var origin: Origin?
+    private struct Origin: Equatable { var y = 0.0, seconds = 0.0 }
     private let canAdvance: Bool
     /// Décidé aux premiers points, puis gardé : on ne tourne pas l'histoire en lisant.
     public private(set) var isSideways: Bool?
@@ -24,17 +25,21 @@ public struct DialogueDrag: Equatable, Sendable {
     public var isFull: Bool { ring >= 1 }
 
     /// `atTop`, `atBottom` : où en était la discussion quand le doigt s'est
-    /// posé. Arriver au bout en défilant ne déclenche donc rien.
+    /// posé. Arriver en bas en défilant ne déclenche donc rien.
     /// `onHeader` : parti du titre, le geste ouvre la liste de n'importe où.
     public init(atTop: Bool, atBottom: Bool, onHeader: Bool = false) {
-        canPull = atTop || onHeader
+        origin = atTop || onHeader ? Origin() : nil
         canAdvance = atBottom
     }
 
-    public mutating func move(x: Double, y: Double, after seconds: Double) {
+    /// `atTop` : où en est la discussion maintenant. Le doigt qui la ramène en
+    /// haut continue sur l'anneau, sans se relever.
+    public mutating func move(x: Double, y: Double, after seconds: Double, atTop: Bool = false) {
         if isSideways == nil, max(abs(x), abs(y)) >= 8 { isSideways = abs(x) > abs(y) }
-        guard isSideways == false, canPull, !isFull else { return }
-        ring = min(seconds > Self.flick ? 1 : Self.almost, max(0, (y - Self.start) / Self.fullPull))
+        guard isSideways == false, !isFull else { return }
+        if origin == nil, atTop { origin = Origin(y: y, seconds: seconds) }
+        guard let origin else { return }
+        ring = min(seconds - origin.seconds > Self.flick ? 1 : Self.almost, max(0, (y - origin.y) / Self.fullPull))
     }
 
     /// Le doigt se lève. `speed` en points par seconde : un coup bref compte

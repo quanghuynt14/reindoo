@@ -145,7 +145,10 @@ struct DialogueView: View {
             meter.isOnHeader = point.start.y < headerBottom
             isCatchingUp = false
         }
-        meter.drag?.move(x: point.translation.x, y: point.translation.y, after: Date.now.timeIntervalSince(meter.began))
+        meter.drag?.move(
+            x: point.translation.x, y: point.translation.y,
+            after: Date.now.timeIntervalSince(meter.began), atTop: edges.top
+        )
         guard let drag = meter.drag else { return }
         if meter.fill != drag.ring {
             meter.fill = drag.ring
@@ -394,7 +397,7 @@ private struct StoryHeader: View {
     let advance: () -> Void
 
     var body: some View {
-        let shown = min(1, meter.fill * 12)
+        let shown = min(1, meter.fill * 40)
         let moved = meter.overscroll + meter.tug
 
         VStack(alignment: .leading, spacing: 10) {
@@ -412,7 +415,7 @@ private struct StoryHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .offset(y: moved)
         .overlay(alignment: .top) {
-            Circle().stroke(pencil.opacity(0.18), lineWidth: 3)
+            Circle().stroke(pencil.opacity(0.3), lineWidth: 3)
                 .overlay {
                     Circle().trim(from: 0, to: meter.fill)
                         .stroke(pencil, style: StrokeStyle(lineWidth: 3, lineCap: .round))
