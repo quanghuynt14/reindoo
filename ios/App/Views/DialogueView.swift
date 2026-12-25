@@ -102,7 +102,6 @@ struct DialogueView: View {
         }
         .onChange(of: state.bubbles.last?.id) { _, _ in read(model.state.bubbles.last) }
         .onDisappear { Speaker.shared.stop() }
-        .sensoryFeedback(.selection, trigger: state.bubbles.count)
         // Seulement quand elle s'ouvre : la refermer est un geste ordinaire.
         .sensoryFeedback(.impact, trigger: state.isStoryListOpen) { _, isOpen in isOpen }
         .sheet(isPresented: Binding(
