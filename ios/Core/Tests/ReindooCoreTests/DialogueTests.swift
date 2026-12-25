@@ -196,6 +196,17 @@ struct DialogueTests {
         #expect(try app.state("phrase", as: [String: Any].self) == nil, "une tournure inconnue n'ouvre rien")
     }
 
+    @Test func aPhraseOfTheStoryThatLeavesOpensNothing() throws {
+        let app = try open()
+        let dialogue = try #require(app.app.dialogue)
+        for _ in 0..<Dialogue.all[0].lines.count { dialogue.send(.advance) }
+        dialogue.send(.skip)
+        dialogue.send(.openPhrase(0, of: Dialogue.all[0].id))
+        #expect(dialogue.state.phrase == nil, "touchée pendant que son histoire sort de l'écran")
+        dialogue.send(.openPhrase(0, of: Dialogue.all[1].id))
+        #expect(dialogue.state.phrase?.text == Dialogue.all[1].phrases[0].fr)
+    }
+
     @Test func thePhrasesOpenFromAnywhereWithoutLosingThePlace() throws {
         let app = try open()
         try app.do("advance")

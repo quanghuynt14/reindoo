@@ -177,6 +177,18 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.buttons["dialogue.story.0"].waitForExistence(timeout: 3))
     }
 
+    /// Parti d'une tournure, le doigt tourne l'histoire sans ouvrir la tournure.
+    func testSwipingFromAPhraseDoesNotOpenIt() {
+        let app = launch("-fixture", "sample", "-tab", "dialogue")
+        XCTAssertTrue(app.staticTexts["C'est ma lampe, ça"].waitForExistence(timeout: 15))
+        for _ in 0..<12 { app.swipeUp() }
+        let recap = app.buttons["dialogue.recap.0"]
+        XCTAssertTrue(recap.waitForExistence(timeout: 3))
+        recap.swipeLeft()
+        XCTAssertTrue(app.staticTexts["Cinq minutes"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.descendants(matching: .any)["dialogue.phrase"].waitForExistence(timeout: 2))
+    }
+
     /// L'onglet des conversations : vers le haut on avance, à gauche on passe.
     func testTheStoriesMoveUnderTheFinger() {
         let app = launch("-fixture", "sample", "-tab", "dialogue")

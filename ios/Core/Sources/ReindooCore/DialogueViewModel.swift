@@ -94,7 +94,9 @@ public final class DialogueViewModel: Introspectable {
         /// Les tournures de l'histoire, tout de suite. La place ne bouge pas.
         case openList
         case closeList
-        case openPhrase(Int)
+        /// `of` : l'histoire où le doigt l'a touchée. Celle qui sort de l'écran
+        /// reste un instant sous le doigt ; elle n'ouvre plus rien.
+        case openPhrase(Int, of: String? = nil)
         /// Rend la liste, si c'est d'elle qu'on venait.
         case closePhrase
         case toggleGloss
@@ -171,8 +173,8 @@ public final class DialogueViewModel: Introspectable {
             state.isListOpen = false
             state.phrase = nil
             return
-        case .openPhrase(let id):
-            guard stories[index].phrases.indices.contains(id) else { return }
+        case .openPhrase(let id, let story):
+            guard story == nil || story == stories[index].id, stories[index].phrases.indices.contains(id) else { return }
             state.phrase = phrase(id)
             return
         case .closePhrase:

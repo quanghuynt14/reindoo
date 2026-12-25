@@ -56,7 +56,10 @@ struct DialogueView: View {
         }
         .background(paper.ignoresSafeArea())
         .contentShape(.rect)
-        .gesture(ReelPan(changed: dragged, ended: released, cancelled: settle))
+        .gesture(ReelPan(changed: dragged, ended: released) {
+            meter.lifted = .now
+            settle()
+        })
         .accessibilityScrollAction { edge in
             switch edge {
             case .leading: move(.previous)
@@ -159,6 +162,7 @@ struct DialogueView: View {
     }
 
     private func released(_ point: ReelPan.Point) {
+        meter.lifted = .now
         let outcome = meter.drag?.end(x: point.translation.x, y: point.translation.y, speedX: point.velocity.x, speedY: point.velocity.y)
         switch outcome {
         case .advance: move(.advance)
@@ -166,6 +170,18 @@ struct DialogueView: View {
         case .previous: move(.previous)
         case nil: settle()
         }
+    }
+
+    /// Un doigt qui a glissé n'a rien touché : posé sur une tournure puis parti
+    /// de côté, il tournait l'histoire et ouvrait aussi la tournure. Le bouton
+    /// parle juste avant ou juste après la fin du geste, d'où le délai.
+    private func tapped(_ action: () -> Void) {
+        guard meter.drag == nil, Date.now.timeIntervalSince(meter.lifted) > 0.3 else { return }
+        action()
+    }
+
+    private func openPhrase(_ id: Int, of story: String) {
+        tapped { model.send(.openPhrase(id, of: story)) }
     }
 
     private func openStories() {
@@ -290,7 +306,9 @@ struct DialogueView: View {
             ForEach(state.bubbles) { bubble in
                 let isLast = bubble.id == state.bubbles.last?.id
                 BubbleRow(bubble: bubble, isLast: isLast, showsGloss: state.showsGloss, listenLabel: state.listenLabel) {
-                    model.send(.openPhrase($0))
+                    openPhrase($0, of: state.id)
+                } listen: {
+                    tapped { Speaker.shared.say(bubble.text, in: .french, asked: true) }
                 }
                 .opacity(isLast ? 1 : 0.86)
                 .transition(reduceMotion ? .opacity : .asymmetric(
@@ -308,7 +326,7 @@ struct DialogueView: View {
     private func recapCard(_ phrases: [DialogueViewModel.PhraseState], _ state: DialogueViewModel.State) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(state.recapTitle).font(.headline).padding(.bottom, 6)
-            PhraseRows(phrases: phrases, id: "dialogue.recap") { model.send(.openPhrase($0)) }
+            PhraseRows(phrases: phrases, id: "dialogue.recap") { openPhrase($0, of: state.id) }
         }
         .padding(18)
         .background(paper.opacity(0.94), in: .rect(cornerRadius: 22))
@@ -318,8 +336,8 @@ struct DialogueView: View {
     /// À la hauteur des boutons du reel, là où le pouce les trouve.
     private func controls(_ state: DialogueViewModel.State) -> some View {
         HStack(spacing: 34) {
-            round("book", state.listLabel, "dialogue.list") { model.send(.openList) }
-            round(state.showsGloss ? "captions.bubble.fill" : "captions.bubble", state.glossLabel, "dialogue.gloss") { move(.toggleGloss) }
+            round("book", state.listLabel, "dialogue.list") { tapped { model.send(.openList) } }
+            round(state.showsGloss ? "captions.bubble.fill" : "captions.bubble", state.glossLabel, "dialogue.gloss") { tapped { move(.toggleGloss) } }
         }
     }
 
@@ -352,6 +370,8 @@ private final class PullMeter {
     /// Le geste en cours. Personne ne l'observe : il change à chaque point.
     @ObservationIgnored var drag: DialogueDrag?
     @ObservationIgnored var began = Date.distantPast
+    /// Quand le dernier geste s'est levé.
+    @ObservationIgnored var lifted = Date.distantPast
 
     /// La résistance d'un défilement au-delà du bord : les deux gestes ont la
     /// même main.
@@ -467,6 +487,7 @@ private struct BubbleRow: View {
     let showsGloss: Bool
     let listenLabel: String
     let open: (Int) -> Void
+    let listen: () -> Void
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -488,7 +509,7 @@ private struct BubbleRow: View {
                         }
                         if isLast {
                             Spacer(minLength: 0)
-                            Button { Speaker.shared.say(bubble.text, in: .french, asked: true) } label: {
+                            Button(action: listen) label: {
                                 Hand.glyph(.speaker, size: 20).frame(width: 44, height: 24, alignment: .bottomTrailing)
                                     // Petit à l'œil, large sous le doigt.
                                     .contentShape(Rectangle().inset(by: -10))
