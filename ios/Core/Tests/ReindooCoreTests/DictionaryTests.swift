@@ -1190,10 +1190,10 @@ import Testing
         #expect(Copy(.french).sensesHeading(.english) == "Anglais")
     }
 
-    @Test func theCategoryStandsAboveTheSenseInTheInterfaceLanguage() throws {
+    @Test func theCategoryStandsAboveTheSenseInTheLanguageOfTheWord() throws {
         let app = try Harness()
         try app.search("aller")
-        #expect(try app.state("senses.2.category") == Harness.copy.partOfSpeech("Động từ"))
+        #expect(try app.state("senses.2.category") == "Verbe")
         #expect(try app.state("senses.2.explain") == "to go; to move")
         // La suivante, même catégorie : pas répétée.
         #expect(try app.state("senses.3.category", as: String.self) == nil)

@@ -55,4 +55,31 @@ import Testing
         #expect(groups.count == 1)
         #expect(groups[0].shown.count == 5)
     }
+
+    private var abonnement: Entry {
+        Entry(word: "abonnement", language: .french, translated: "thuê bao / vé tháng", explains: [
+            Sense(explain: "(Danh từ) [giống đực] thuê bao, gói đăng ký (điện thoại)", source: "reindoo", en: "subscription, plan"),
+            Sense(explain: "(Danh từ) [thân mật] vé tháng", source: "reindoo", en: "pass"),
+            Sense(explain: "(Danh từ) [giống cái] thẻ", source: "reindoo", en: "card"),
+            Sense(explain: "(Động từ) đăng ký", source: "reindoo", en: "subscribe"),
+        ])
+    }
+
+    @Test func theGenderJoinsTheCategoryInTheLanguageOfTheWord() {
+        for order in [[Language.english, .vietnamese], [.vietnamese, .english]] {
+            let shown = EntryViewModel.glosses(of: abonnement, edition: Edition(name: nil), copy: Copy(.vietnamese), order: order)
+            // Le deuxième sens reprend le genre du premier, donc sa carte.
+            #expect(shown.senses.map(\.category) == ["Nom masculin", nil, "Nom féminin", "Verbe"])
+            #expect(!shown.senses.contains { $0.explain.contains("giống") || $0.also?.contains("giống") == true })
+        }
+    }
+
+    @Test func twoLanguagesCarryATagEachAndOneCarriesNone() {
+        let copy = Copy(.vietnamese)
+        let both = EntryViewModel.glosses(of: abonnement, edition: Edition(name: nil), copy: copy, order: [.english, .vietnamese]).senses[0]
+        #expect(both.explain == "subscription, plan" && both.explainTag == "EN")
+        #expect(both.also == "thuê bao, gói đăng ký (điện thoại)" && both.alsoTag == "VI")
+        let one = EntryViewModel.glosses(of: abonnement, edition: Edition(name: nil), copy: copy, order: [.english, .vietnamese], hidden: [.english]).senses[0]
+        #expect(one.explain == "thuê bao, gói đăng ký (điện thoại)" && one.explainTag == nil && one.also == nil)
+    }
 }

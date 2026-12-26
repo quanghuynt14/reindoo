@@ -149,10 +149,13 @@ public final class EntryViewModel: Introspectable, Identifiable {
         /// La langue de la glose : la marque [EN] ou [FR] est ôtée du texte
         /// et passe ici.
         public var language: Language
-        /// La catégorie (« Nom », « Verbe »), dans la langue de l'interface,
-        /// quand elle change : posée au-dessus du sens, pas dedans.
+        /// La catégorie et le genre (« Nom masculin », « Verbe »), dans la
+        /// langue du mot, quand ils changent : au-dessus du sens, pas dedans.
         public var category: String?
         public var explain: String
+        /// La langue de la glose, quand une autre la suit : les deux lignes
+        /// portent alors chacune leur étiquette.
+        public var explainTag: String?
         /// Le même sens dans l'autre langue, sous la glose (entrées reindoo) :
         /// l'anglais sous le français, ou l'inverse si l'anglais passe devant.
         public var also: String?
@@ -475,6 +478,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
             var explain: String
             /// Le même sens dans une autre langue, sous la glose.
             var also: (language: Language, text: String)?
+            var gender: Text.Gender?
         }
         var parts: [Part] = entry.explains.map { sense in
             let english = sense.en?.isEmpty == false ? sense.en : nil
@@ -483,6 +487,23 @@ public final class EntryViewModel: Introspectable, Identifiable {
             }
             return Part(own: sense.isOwn, language: home, sense: sense, explain: sense.explain,
                         also: english.flatMap { text in third.map { ($0, text) } })
+        }
+        // « (Danh từ) [giống đực] thuê bao » : le genre sort de la glose et
+        // rejoint la catégorie. Le lexique ne l'écrit qu'au premier d'une
+        // suite de sens du même genre : les suivants le reprennent.
+        var last: (category: String, gender: Text.Gender?)?
+        for index in parts.indices {
+            guard parts[index].own, let (raw, rest) = Text.leadingGroup(parts[index].explain) else {
+                last = nil
+                continue
+            }
+            if let (gender, gloss) = Text.leadingGender(rest) {
+                parts[index].explain = "(\(raw)) \(gloss)"
+                parts[index].gender = gender
+            } else if let last, last.category == raw {
+                parts[index].gender = last.gender
+            }
+            last = (raw, parts[index].gender)
         }
         let candidates = [home] + (third.map { [$0] } ?? [])
         let languages = candidates
@@ -518,6 +539,9 @@ public final class EntryViewModel: Introspectable, Identifiable {
 
         var number = 0
         var lastCategory: String?
+        // « abonnement » est un « nom masculin », pas un « danh từ » : la
+        // grammaire d'un mot se dit dans sa langue.
+        let grammar = Copy.grammar(of: entry.language, otherwise: copy)
         let senses = sorted.enumerated().map { index, part in
             let starts = index == 0 || sorted[index - 1].language != part.language
             number = starts ? 1 : number + 1
@@ -525,7 +549,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
             // au-dessus, une fois par suite de sens de même catégorie.
             var explain = part.explain
             var category: String?
-            if let (raw, rest) = Text.leadingGroup(part.explain), let label = copy.partOfSpeech(raw) {
+            if let (raw, rest) = Text.leadingGroup(part.explain), let label = grammar.partOfSpeech(raw, part.gender) {
                 explain = rest
                 category = starts || label != lastCategory ? label : nil
                 lastCategory = label
@@ -538,6 +562,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
                 index: index, number: number,
                 heading: many && starts ? copy.sensesHeading(part.language) : nil,
                 language: part.language, category: category, explain: explain,
+                explainTag: part.also == nil ? nil : copy.languageTag(part.language),
                 also: part.also?.text, alsoTag: part.also.map { copy.languageTag($0.language) },
                 note: part.own && !french ? nil : part.sense.note,
                 examples: part.sense.exampleSentences.map {

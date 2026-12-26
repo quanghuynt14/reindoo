@@ -74,6 +74,18 @@ enum Text {
         return rest.isEmpty ? nil : (inside, rest)
     }
 
+    enum Gender: Sendable { case masculine, feminine, either }
+
+    /// Le genre en tête d'une glose, et ce qui suit : « [giống đực] thuê
+    /// bao » rend (masculin, « thuê bao »).
+    static func leadingGender(_ gloss: String) -> (Gender, String)? {
+        let marks: [(String, Gender)] = [
+            ("[giống đực]", .masculine), ("[giống cái]", .feminine), ("[giống đực hoặc giống cái]", .either),
+        ]
+        guard let (mark, gender) = marks.first(where: { gloss.hasPrefix($0.0) }) else { return nil }
+        return (gender, gloss.dropFirst(mark.count).trimmingCharacters(in: .whitespaces))
+    }
+
     /// Un texte sans ce qui est entre parenthèses, même imbriqué ou resté
     /// ouvert : « China (a country in Asia; capital Beijing) » rend « China ».
     static func asideless(_ text: String) -> String {

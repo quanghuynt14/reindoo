@@ -287,10 +287,14 @@ private struct SenseRow: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(sense.explain)
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+                // Deux langues : chacune son étiquette, l'une sous l'autre.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if let tag = sense.explainTag { LanguageTag(tag) }
+                    Text(sense.explain)
+                        .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
                 if let also = sense.also, let tag = sense.alsoTag {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         LanguageTag(tag)

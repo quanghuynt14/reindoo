@@ -219,10 +219,32 @@ public struct Copy: Equatable, Sendable {
         pick("Tap to tick. Hold and drag to reorder.", "Touchez pour cocher. Maintenez et glissez pour ranger.", "Chạm để tích. Giữ và kéo để đổi thứ tự.")
     }
 
-    /// La catégorie d'un sens, dans la langue de l'interface. Le lexique
-    /// l'écrit en vietnamien (« Danh từ ») ou en français (« Nom commun ») :
-    /// un francophone qui lit « Danh từ » au-dessus d'« Échelle » ne sait pas
-    /// que c'est un nom. Une catégorie inconnue rend nil et reste dans le sens.
+    /// La copie qui dit la grammaire d'un mot : celle de sa langue. Un mot
+    /// chinois garde celle de l'interface, faute d'interface chinoise.
+    static func grammar(of language: Language, otherwise copy: Copy) -> Copy {
+        switch language {
+        case .french: Copy(.french)
+        case .english: Copy(.english)
+        case .vietnamese: Copy(.vietnamese)
+        case .chinese: copy
+        }
+    }
+
+    /// La catégorie d'un sens et, pour un nom français, son genre : « Nom
+    /// masculin ». Le genre ne se dit que là ; ailleurs il est ignoré.
+    func partOfSpeech(_ raw: String, _ gender: Text.Gender?) -> String? {
+        guard let label = partOfSpeech(raw) else { return nil }
+        switch gender {
+        case nil: return label
+        case .masculine: return pick("\(label), masculine", "\(label) masculin", "\(label) giống đực")
+        case .feminine: return pick("\(label), feminine", "\(label) féminin", "\(label) giống cái")
+        case .either: return pick("\(label), masculine or feminine", "\(label) masculin ou féminin", "\(label) giống đực hoặc giống cái")
+        }
+    }
+
+    /// La catégorie d'un sens. Le lexique l'écrit en vietnamien (« Danh
+    /// từ ») ou en français (« Nom commun »), quel que soit le mot. Une
+    /// catégorie inconnue rend nil et reste dans le sens.
     public func partOfSpeech(_ raw: String) -> String? {
         let labels: [(names: Set<String>, english: String, french: String, vietnamese: String)] = [
             (["Danh từ", "Nom", "Nom commun"], "Noun", "Nom", "Danh từ"),
