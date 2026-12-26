@@ -65,7 +65,7 @@ import Testing
         // L'anglais des sens reindoo passe avant celui du Wiktionnaire.
         #expect(try app.state("translated") == "beautiful, pretty")
         #expect(try app.state("senses.0.explain") == "beautiful, pretty")
-        #expect(try app.state("senses.0.category") == "Tính từ")
+        #expect(try app.state("senses.0.category") == "Adjective")
         #expect(try app.state("senses.0.examples.0.targetTranslation") == "She is very pretty.")
         // Le deuxième sens reindoo n'a pas d'anglais : il manque ici, le
         // Wiktionnaire suit.

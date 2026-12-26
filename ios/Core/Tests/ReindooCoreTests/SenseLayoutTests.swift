@@ -64,11 +64,15 @@ import Testing
         ])
     }
 
-    @Test func theGenderJoinsTheCategoryInTheLanguageOfTheWord() {
-        for language in [Language.english, .vietnamese] {
+    @Test func theGenderJoinsTheCategoryInTheLanguageOfTheTab() {
+        let expected: [(Language, [String?])] = [
+            (.english, ["Masculine noun", nil, "Feminine noun", "Verb"]),
+            (.vietnamese, ["Danh từ giống đực", nil, "Danh từ giống cái", "Động từ"]),
+        ]
+        for (language, labels) in expected {
             let senses = EntryViewModel.senses(of: abonnement, in: language, edition: .reindoo, copy: Copy(.vietnamese))
             // Le deuxième sens reprend le genre du premier, donc sa carte.
-            #expect(senses.map(\.category) == ["Nom masculin", nil, "Nom féminin", "Verbe"])
+            #expect(senses.map(\.category) == labels)
             #expect(!senses.contains { $0.explain.contains("giống") })
         }
     }

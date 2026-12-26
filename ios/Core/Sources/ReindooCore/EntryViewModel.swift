@@ -151,8 +151,8 @@ public final class EntryViewModel: Introspectable, Identifiable {
         /// Sa place dans la page, de 0.
         public var index: Int
         public var number: Int
-        /// La catégorie et le genre (« Nom masculin », « Verbe »), dans la
-        /// langue du mot, quand ils changent : au-dessus du sens, pas dedans.
+        /// La catégorie et le genre (« Danh từ giống đực »), dans la langue de
+        /// la page, quand ils changent : au-dessus du sens, pas dedans.
         public var category: String?
         public var explain: String
         public var note: String?
@@ -497,9 +497,9 @@ public final class EntryViewModel: Introspectable, Identifiable {
     /// Les sens d'un mot dans une langue, et rien d'une autre : ceux de
     /// reindoo avant ceux du Wiktionnaire.
     static func senses(of entry: Entry, in language: Language, edition: Edition, copy: Copy) -> [SenseState] {
-        // « abonnement » est un « nom masculin », pas un « danh từ » : la
-        // grammaire d'un mot se dit dans sa langue.
-        let grammar = Copy.grammar(of: entry.language, otherwise: copy)
+        // Sous l'onglet VI, « abonnement » est un « danh từ giống đực » ; sous
+        // EN, un « masculine noun » : la page ne parle qu'une langue.
+        let grammar = Copy.grammar(in: language, otherwise: copy)
         let isThird = language == edition.third(of: entry.language)
         let all = parts(of: entry, edition: edition)
         var lastCategory: String?

@@ -1198,11 +1198,11 @@ import Testing
         #expect(try app.tabs == ["VI", "EN"])
     }
 
-    @Test func theCategoryStandsAboveTheSenseInTheLanguageOfTheWord() throws {
+    @Test func theCategoryStandsAboveTheSenseInTheLanguageOfTheTab() throws {
         let app = try Harness()
         try app.search("aller")
         try app.do("showTab", #"{"name":"english"}"#)
-        #expect(try app.state("senses.0.category") == "Verbe")
+        #expect(try app.state("senses.0.category") == "Verb")
         #expect(try app.state("senses.0.explain") == "to go; to move")
         // La suivante, même catégorie : pas répétée.
         #expect(try app.state("senses.1.category", as: String.self) == nil)

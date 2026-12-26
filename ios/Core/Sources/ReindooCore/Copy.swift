@@ -225,9 +225,9 @@ public struct Copy: Equatable, Sendable {
     }
     public var tabsExample: String { pick("What you get", "Ce que vous verrez", "Kết quả") }
 
-    /// La copie qui dit la grammaire d'un mot : celle de sa langue. Un mot
-    /// chinois garde celle de l'interface, faute d'interface chinoise.
-    static func grammar(of language: Language, otherwise copy: Copy) -> Copy {
+    /// La copie qui dit la grammaire dans une langue, celle de la page. Une
+    /// page chinoise garde celle de l'interface, faute d'interface chinoise.
+    static func grammar(in language: Language, otherwise copy: Copy) -> Copy {
         switch language {
         case .french: Copy(.french)
         case .english: Copy(.english)
@@ -242,9 +242,9 @@ public struct Copy: Equatable, Sendable {
         guard let label = partOfSpeech(raw) else { return nil }
         switch gender {
         case nil: return label
-        case .masculine: return pick("\(label), masculine", "\(label) masculin", "\(label) giống đực")
-        case .feminine: return pick("\(label), feminine", "\(label) féminin", "\(label) giống cái")
-        case .either: return pick("\(label), masculine or feminine", "\(label) masculin ou féminin", "\(label) giống đực hoặc giống cái")
+        case .masculine: return pick("Masculine \(label.lowercased())", "\(label) masculin", "\(label) giống đực")
+        case .feminine: return pick("Feminine \(label.lowercased())", "\(label) féminin", "\(label) giống cái")
+        case .either: return pick("Masculine or feminine \(label.lowercased())", "\(label) masculin ou féminin", "\(label) giống đực hoặc giống cái")
         }
     }
 
