@@ -77,10 +77,18 @@ import Testing
         }
     }
 
+    @Test func everyLabelOfTheLexiconIsKnown() {
+        let copy = Copy(.english)
+        #expect(copy.partOfSpeech("Cụm từ") == "Phrase")
+        for raw in ["thân mật", "trang trọng", "thông tục", "chuyên ngành", "cổ", "xúc phạm", "familier", "soutenu", "vulgaire", "technique", "vieilli", "Nord", "Centre", "Sud"] {
+            #expect(copy.register(raw) != nil, "\(raw)")
+        }
+    }
+
     @Test func aTabReadsOneLanguageOnly() {
         let copy = Copy(.vietnamese)
         let english = EntryViewModel.senses(of: abonnement, in: .english, edition: .reindoo, copy: copy)
-        #expect(english.map(\.explain) == ["subscription, plan", "pass", "card", "subscribe"])
+        #expect(english.map(\.explain) == ["subscription, plan", "[informal] pass", "card", "subscribe"])
         let vietnamese = EntryViewModel.senses(of: abonnement, in: .vietnamese, edition: .reindoo, copy: copy)
         #expect(vietnamese.map(\.explain) == ["thuê bao, gói đăng ký (điện thoại)", "[thân mật] vé tháng", "thẻ", "đăng ký"])
     }

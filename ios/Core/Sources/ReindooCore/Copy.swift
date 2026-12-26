@@ -248,6 +248,25 @@ public struct Copy: Equatable, Sendable {
         }
     }
 
+    /// Le registre ou la région d'un sens. La glose de la première langue le
+    /// porte déjà ; la troisième, écrite sans, le reprend dans sa langue : une
+    /// insulte doit se dire insulte sous chaque onglet.
+    func register(_ raw: String) -> String? {
+        switch raw {
+        case "thân mật", "familier": pick("informal", "familier", "thân mật")
+        case "trang trọng", "soutenu": pick("formal", "soutenu", "trang trọng")
+        case "thông tục": pick("slang", "populaire", "thông tục")
+        case "vulgaire": pick("vulgar", "vulgaire", "thông tục")
+        case "chuyên ngành", "technique": pick("technical", "technique", "chuyên ngành")
+        case "cổ", "vieilli": pick("dated", "vieilli", "cổ")
+        case "xúc phạm": pick("offensive", "injurieux", "xúc phạm")
+        case "Nord": pick("Northern", "Nord", "miền Bắc")
+        case "Centre": pick("Central", "Centre", "miền Trung")
+        case "Sud": pick("Southern", "Sud", "miền Nam")
+        default: nil
+        }
+    }
+
     /// La catégorie d'un sens. Le lexique l'écrit en vietnamien (« Danh
     /// từ ») ou en français (« Nom commun »), quel que soit le mot. Une
     /// catégorie inconnue rend nil et reste dans le sens.
@@ -269,7 +288,7 @@ public struct Copy: Equatable, Sendable {
             (["Từ viết tắt"], "Abbreviation", "Abréviation", "Từ viết tắt"),
             (["Particule"], "Particle", "Particule", "Trợ từ"),
             (["Classificateur"], "Classifier", "Classificateur", "Loại từ"),
-            (["Locution"], "Phrase", "Locution", "Cụm từ"),
+            (["Cụm từ", "Locution"], "Phrase", "Locution", "Cụm từ"),
             (["Thành ngữ"], "Idiom", "Expression", "Thành ngữ"),
             (["Tục ngữ", "Proverbe"], "Proverb", "Proverbe", "Tục ngữ"),
             (["Số từ", "Numéral"], "Numeral", "Numéral", "Số từ"),

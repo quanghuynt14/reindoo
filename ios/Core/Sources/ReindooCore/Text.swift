@@ -86,6 +86,18 @@ enum Text {
         return (gender, gloss.dropFirst(mark.count).trimmingCharacters(in: .whitespaces))
     }
 
+    /// Les marques en tête d'une glose : « [familier] [Sud] bon » rend
+    /// [« familier », « Sud »].
+    static func leadingMarks(_ gloss: String) -> [String] {
+        var rest = Substring(gloss).drop { $0 == " " }
+        var marks: [String] = []
+        while rest.first == "[", let close = rest.firstIndex(of: "]") {
+            marks.append(String(rest[rest.index(after: rest.startIndex)..<close]))
+            rest = rest[rest.index(after: close)...].drop { $0 == " " }
+        }
+        return marks
+    }
+
     /// Un texte sans ce qui est entre parenthèses, même imbriqué ou resté
     /// ouvert : « China (a country in Asia; capital Beijing) » rend « China ».
     static func asideless(_ text: String) -> String {

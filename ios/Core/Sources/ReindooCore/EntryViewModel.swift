@@ -519,7 +519,9 @@ public final class EntryViewModel: Introspectable, Identifiable {
             } else {
                 lastCategory = nil
             }
-            if fromThird, let also = part.also { explain = also }
+            if fromThird, let also = part.also {
+                explain = (Text.leadingMarks(explain).compactMap(grammar.register).map { "[\($0)]" } + [also]).joined(separator: " ")
+            }
             out.append(SenseState(
                 index: out.count, number: out.count + 1, category: category, explain: explain,
                 // La note est écrite dans la première langue : elle y reste.
