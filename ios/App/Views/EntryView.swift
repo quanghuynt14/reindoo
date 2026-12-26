@@ -4,8 +4,8 @@ import SwiftUI
 struct EntryView: View {
     let model: EntryViewModel
     @State private var notice: String?
-    /// La hauteur de chaque page : l'entrée prend celle de la page ouverte.
-    @State private var heights: [Language: CGFloat] = [:]
+    /// Où en est le glissement entre les pages.
+    @State private var pager = Pager()
 
     var body: some View {
         let state = model.state
@@ -102,7 +102,7 @@ struct EntryView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            LanguageTabs(pages: state.pages, selected: state.tab) { language in
+            LanguageTabs(pages: state.pages, selected: state.tab, pager: pager) { language in
                 withAnimation(.snappy) { model.send(.showTab(language)) }
             }
             .padding(.top, 8)
@@ -110,7 +110,6 @@ struct EntryView: View {
         .padding(.horizontal, Theme.margin)
 
         // Les pages glissent sous le doigt, comme les onglets le disent.
-        let height = state.tab.flatMap { heights[$0] }
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(state.pages) { page in
@@ -118,10 +117,9 @@ struct EntryView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Theme.margin)
                         .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[page.language] = $0 }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pager.heights[page.language] = $0 }
                         .containerRelativeFrame(.horizontal)
-                        .frame(height: height, alignment: .top)
-                        .clipped()
+                        .modifier(PageHeight(pager: pager, languages: state.pages.map(\.language)))
                         // L'autre page est hors de l'écran : VoiceOver ne la lit pas.
                         .accessibilityHidden(page.language != state.tab)
                 }
@@ -135,7 +133,16 @@ struct EntryView: View {
             get: { model.state.tab },
             set: { if let language = $0 { model.send(.showTab(language)) } }
         ))
-        .animation(.snappy, value: height)
+        .onScrollGeometryChange(for: CGFloat.self) { scroll in
+            scroll.containerSize.width > 0 ? scroll.contentOffset.x / scroll.containerSize.width : 0
+        } action: { old, new in
+            // Sous le doigt, on suit ; un saut d'une page à l'autre s'anime.
+            if abs(new - old) > 0.5 {
+                withAnimation(.snappy) { pager.position = new }
+            } else {
+                pager.position = new
+            }
+        }
         .sensoryFeedback(.selection, trigger: state.tab)
 
         // Ce qui ne dépend pas de la langue où on lit.
@@ -287,33 +294,105 @@ struct EntryView: View {
     }
 }
 
-/// Les langues où le mot se lit, sur une ligne : « VI  FR ». Celle qu'on lit
-/// est pleine, l'autre attend. Une seule langue, un seul onglet.
+/// Le glissement entre les pages, image par image. À part de la vue : seuls
+/// les onglets et la hauteur se redessinent sous le doigt, pas les sens.
+@MainActor
+@Observable
+private final class Pager {
+    /// 0 : la première page ; 0,5 : à mi-chemin de la deuxième.
+    var position: CGFloat = 0
+    var heights: [Language: CGFloat] = [:]
+
+    /// Entre deux pages, une hauteur entre les deux : rien ne saute.
+    func height(_ languages: [Language]) -> CGFloat? {
+        guard !languages.isEmpty else { return nil }
+        let at = min(max(position, 0), CGFloat(languages.count - 1))
+        let left = Int(at)
+        let right = min(left + 1, languages.count - 1)
+        guard let from = heights[languages[left]], let to = heights[languages[right]] else { return nil }
+        return from + (to - from) * (at - CGFloat(left))
+    }
+}
+
+private struct PageHeight: ViewModifier {
+    let pager: Pager
+    let languages: [Language]
+
+    func body(content: Content) -> some View {
+        content
+            .frame(height: pager.height(languages), alignment: .top)
+            .clipped()
+    }
+}
+
+/// Les langues où le mot se lit, sur une ligne : « VI  FR ». Une goutte de
+/// verre rouge couvre celle qu'on lit, et suit le doigt d'une page à l'autre.
+/// Une seule langue, un seul onglet.
 private struct LanguageTabs: View {
     let pages: [EntryViewModel.Page]
     let selected: Language?
+    let pager: Pager
     let show: (Language) -> Void
+    private static let size = CGSize(width: 68, height: 36)
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(pages) { page in
-                let isOn = page.language == selected
-                Button { show(page.language) } label: {
-                    Text(page.tag)
-                        .font(.subheadline.weight(.bold).monospaced())
-                        .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 6)
-                        .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.tertiarySystemFill)), in: .capsule)
-                        .frame(minHeight: 44)
-                        .contentShape(.rect)
+        let at = min(max(pager.position, 0), CGFloat(max(pages.count - 1, 0))) * Self.size.width
+        ZStack(alignment: .leading) {
+            labels.foregroundStyle(.secondary)
+            Color.clear
+                .frame(width: Self.size.width, height: Self.size.height)
+                .modifier(GlassDrop())
+                .offset(x: at)
+            // Les mêmes codes en blanc, visibles sous la goutte seulement : la
+            // couleur change là où elle passe.
+            labels.foregroundStyle(.white)
+                .mask(alignment: .leading) {
+                    Capsule().frame(width: Self.size.width, height: Self.size.height).offset(x: at)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(page.name)
-                .accessibilityAddTraits(isOn ? .isSelected : [])
-                .accessibilityIdentifier("entry.tab.\(page.language.rawValue)")
+        }
+        .accessibilityHidden(true)
+        .overlay {
+            HStack(spacing: 0) {
+                ForEach(pages) { page in
+                    Button { show(page.language) } label: {
+                        Color.clear.contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(page.name)
+                    .accessibilityAddTraits(page.language == selected ? .isSelected : [])
+                    .accessibilityIdentifier("entry.tab.\(page.language.rawValue)")
+                }
+            }
+            // 44 points sous le doigt, 36 à l'œil.
+            .padding(.vertical, -4)
+        }
+        .background(Color(.tertiarySystemFill), in: .capsule)
+        .padding(.vertical, 4)
+    }
+
+    private var labels: some View {
+        HStack(spacing: 0) {
+            ForEach(pages) { page in
+                Text(page.tag)
+                    .font(.subheadline.weight(.bold).monospaced())
+                    .frame(width: Self.size.width, height: Self.size.height)
             }
         }
+    }
+}
+
+/// Le verre d'iOS 26, teinté ; avant lui, une capsule pleine.
+private struct GlassDrop: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.tint(Theme.accent), in: .capsule)
+        } else {
+            content.background(.tint, in: .capsule)
+        }
+        #else
+        content.background(.tint, in: .capsule)
+        #endif
     }
 }
 
