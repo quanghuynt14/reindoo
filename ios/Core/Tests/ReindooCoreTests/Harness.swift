@@ -44,6 +44,13 @@ struct Harness {
     /// `state("senses.0.explain")` — un chemin dans l'état de l'écran au premier plan.
     func state<T>(_ path: String, as type: T.Type = T.self) throws -> T? {
         var value: Any? = try session.ls()["state"]
+        // Une entrée range ses sens par langue : `senses.0` est celui de la
+        // page ouverte.
+        if var entry = value as? [String: Any], let pages = entry["pages"] as? [[String: Any]],
+           let page = pages.first(where: { $0["language"] as? String == entry["tab"] as? String }) {
+            for (key, inner) in page where key != "language" { entry[key] = inner }
+            value = entry
+        }
         for part in path.split(separator: ".") {
             if let index = Int(part) {
                 let array = value as? [Any]
@@ -53,6 +60,11 @@ struct Harness {
             }
         }
         return value as? T
+    }
+
+    /// Les onglets de l'entrée, dans leur ordre : ["VI", "EN"].
+    var tabs: [String] {
+        get throws { ((try state("pages", as: [[String: Any]].self)) ?? []).compactMap { $0["tag"] as? String } }
     }
 
     /// Les mots d'une liste de lignes : `words("completions")`.

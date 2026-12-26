@@ -38,63 +38,49 @@ import Testing
         let app = try vietnamese()
         try app.search("đẹp")
         #expect(try app.state("translated") == "beau, joli / bon")
-        #expect(try app.state("senses.0.heading") == Harness.copy.sensesHeading(.french))
         #expect(try app.state("senses.0.number") == 1)
         #expect(try app.state("senses.0.note") == "Pour un homme, on dit plutôt « đẹp trai ».")
         #expect(try app.state("senses.0.examples.0.targetTranslation") == "Elle est très belle.")
-        #expect(try app.state("senses.1.heading", as: String.self) == nil)
         #expect(try app.state("senses.1.explain") == "[familier] bon, réussi")
-        // Le Wiktionnaire suit, tel quel, sans titre : même langue, mêmes numéros.
-        #expect(try app.state("senses.2.heading", as: String.self) == nil)
+        // Le Wiktionnaire suit, tel quel : même langue, mêmes numéros.
         #expect(try app.state("senses.2.number") == 3)
         #expect(try app.state("senses.2.explain") == "Beau.")
         #expect(try app.state("senses.2.note", as: String.self) == nil)
     }
 
-    @Test func anEntryInOneLanguageHasNoTitles() throws {
+    @Test func anEntryInOneLanguageHasOneTab() throws {
         let app = try vietnamese()
         try app.search("ăn")
-        #expect(try app.state("senses.0.heading", as: String.self) == nil)
         #expect(try app.state("senses.2.number") == 3)
-        #expect(try app.state("alsoTranslated", as: String.self) == nil)
-        // Même seule, la ligne du haut dit sa langue.
-        #expect(try app.state("translatedTag") == "FR")
+        // Même seul, l'onglet dit sa langue.
+        #expect(try app.tabs == ["FR"])
     }
 
-    @Test func aReindooSenseCarriesItsEnglishAndTheTopShowsBothLanguages() throws {
+    @Test func aReindooSenseIsReadInOneLanguagePerTab() throws {
         let app = try vietnamese()
         try app.search("đẹp")
-        #expect(try app.state("senses.0.also") == "beautiful, pretty")
-        #expect(try app.state("senses.0.alsoTag") == "EN")
-        #expect(try app.state("senses.1.english", as: String.self) == nil)
-        #expect(try app.state("translatedTag") == "FR")
-        // L'anglais des sens reindoo passe avant celui du Wiktionnaire.
-        #expect(try app.state("alsoTranslated") == "beautiful, pretty")
-        #expect(try app.state("alsoTranslatedTag") == "EN")
-        // Les deux sens anglais du Wiktionnaire ferment la marche, sous leur titre.
-        #expect(try app.state("senses.3.heading") == Harness.copy.sensesHeading(.english))
-        #expect(try app.state("senses.3.language") == "english")
-    }
-
-    @Test func anExampleCarriesItsEnglishUnderTheFrench() throws {
-        let app = try vietnamese()
-        try app.search("đẹp")
+        #expect(try app.tabs == ["FR", "EN"])
         #expect(try app.state("senses.0.examples.0.targetTranslation") == "Elle est très belle.")
-        #expect(try app.state("senses.0.examples.0.also") == "She is very pretty.")
+        try app.do("showTab", #"{"name":"english"}"#)
+        // L'anglais des sens reindoo passe avant celui du Wiktionnaire.
+        #expect(try app.state("translated") == "beautiful, pretty")
+        #expect(try app.state("senses.0.explain") == "beautiful, pretty")
+        #expect(try app.state("senses.0.category") == "Tính từ")
+        #expect(try app.state("senses.0.examples.0.targetTranslation") == "She is very pretty.")
+        // Le deuxième sens reindoo n'a pas d'anglais : il manque ici, le
+        // Wiktionnaire suit.
+        #expect(try app.state("senses.1.explain") == "beautiful")
     }
 
-    @Test func anExampleFollowsTheLanguagesShown() {
+    @Test func anExampleIsReadInOneLanguage() {
         let example = Example(sourceSentence: "Cô ấy đẹp lắm.", targetTranslation: "Elle est très belle.", also: "She is very pretty.")
-        // L'anglais devant, puis seul ; le français seul.
-        let first = example.arranged(alsoFirst: true, both: true)
-        #expect(first.targetTranslation == "She is very pretty." && first.also == "Elle est très belle.")
-        let alone = example.arranged(alsoFirst: true, both: false)
-        #expect(alone.targetTranslation == "She is very pretty." && alone.also == nil)
-        let french = example.arranged(alsoFirst: false, both: false)
+        let english = example.translated(inThird: true)
+        #expect(english.targetTranslation == "She is very pretty." && english.also == nil)
+        let french = example.translated(inThird: false)
         #expect(french.targetTranslation == "Elle est très belle." && french.also == nil)
-        // Pas encore d'anglais : la phrase garde son français.
+        // Pas encore d'anglais : la phrase reste seule, sans son français.
         let bare = Example(sourceSentence: "Đẹp!", targetTranslation: "C'est beau !")
-        #expect(bare.arranged(alsoFirst: true, both: false) == bare)
+        #expect(bare.translated(inThird: true).targetTranslation.isEmpty)
     }
 
     @Test func aPackedExampleKeepsItsEnglishAndItsPinyin() {
@@ -106,12 +92,11 @@ import Testing
         #expect(PackedSense(Sense(explain: "x", exampleSentences: examples)).sense.exampleSentences == examples)
     }
 
-    @Test func anEnglishOnlyWordHasOneLineAndNoTags() throws {
+    @Test func anEnglishOnlyWordHasOneTab() throws {
         let app = try vietnamese()
         try app.search("nợ")
         #expect(try app.state("senses.0.explain") == "debt")
-        #expect(try app.state("senses.0.heading", as: String.self) == nil)
-        #expect(try app.state("alsoTranslated", as: String.self) == nil)
+        #expect(try app.tabs == ["EN"])
     }
 
     @Test func dIsFoldedLikeAnAccent() throws {
@@ -139,19 +124,18 @@ import Testing
         #expect(suggestions.contains("ăn"))
     }
 
-    @Test func frenchComesFirstAndEnglishIsMarked() throws {
+    @Test func frenchComesFirstAndEnglishHasItsTab() throws {
         let app = try vietnamese()
         try app.search("tham nhung")
         #expect(try app.state("word") == "tham nhũng")
         #expect(try app.state("translated") == "Tracassier et cupide")
         #expect(try app.state("senses.0.explain") == "Tracassier et cupide.")
-        // La marque [EN] devient une langue, et un titre au-dessus de la partie.
-        #expect(try app.state("senses.1.explain") == "to be corrupt, to engage in corrupt practices")
-        #expect(try app.state("senses.1.language") == "english")
-        #expect(try app.state("senses.1.heading") == Harness.copy.sensesHeading(.english))
-        #expect(try app.state("senses.1.number") == 1)
-        #expect(try app.state("alsoTranslated") == "to be corrupt, to engage in corrupt practices / corruption")
-        #expect(try app.state("senses.2.examples.0.targetTranslation") == "to fight corruption")
+        // La marque [EN] envoie le sens sous l'onglet anglais.
+        try app.do("showTab", #"{"name":"english"}"#)
+        #expect(try app.state("senses.0.explain") == "to be corrupt, to engage in corrupt practices")
+        #expect(try app.state("senses.0.number") == 1)
+        #expect(try app.state("translated") == "to be corrupt, to engage in corrupt practices / corruption")
+        #expect(try app.state("senses.1.examples.0.targetTranslation") == "to fight corruption")
         #expect(try app.state("wiki") == "https://fr.wiktionary.org/wiki/tham_nh%C5%A9ng#Vietnamien")
     }
 

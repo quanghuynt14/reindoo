@@ -68,11 +68,7 @@ public final class HistoryViewModel: Introspectable {
     private func refresh() {
         state.items = ((try? user.history()) ?? []).map { word in
             let entry = (try? lexicon.entry(word.key.word, in: word.key.language)) ?? nil
-            let meanings = entry.map { entry in
-                EntryViewModel.topLines(EntryViewModel.read(entry, edition: edition, copy: copy, user: user), copy: copy)
-                    .filter { !$0.text.isEmpty }
-                    .map { SearchViewModel.Meaning(tag: $0.tag, text: $0.text) }
-            } ?? []
+            let meanings = entry.map { EntryViewModel.meanings(of: $0, edition: edition, copy: copy, user: user) } ?? []
             return Item(
                 word: word.key.word, language: word.key.language,
                 languageLabel: copy.languageShort(word.key.language),

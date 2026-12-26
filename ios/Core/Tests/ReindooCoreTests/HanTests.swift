@@ -72,8 +72,7 @@ import Testing
         let app = try han()
         try app.do("setLanguage", #"{"name":"vietnamese"}"#)
         try app.search("ăn")
-        #expect(try app.state("translatedTag") == "ZH")
-        #expect(try app.state("senses.0.language") == "chinese")
+        #expect(try app.tabs == ["ZH"])
     }
 
     @Test func theLabelsExistInTheThreeInterfaceLanguages() {
@@ -123,7 +122,7 @@ import Testing
         let app = try han()
         #expect(throws: IntrospectionError.self) { try app.do("toggleMeaning", #"{"name":"english"}"#) }
         try app.search("学生")
-        #expect(try app.state("alsoTranslated", as: String.self) == nil)
+        #expect(try app.tabs == ["VI"])
         #expect(LanguageChoice("english,vietnamese,chinese", defaults: [.vietnamese, .chinese]).order == [.vietnamese, .chinese])
     }
 

@@ -87,18 +87,24 @@ import Testing
         #expect(try app.state("senses.0.synonymsTitle") == Harness.copy.synonyms)
     }
 
-    @Test func aFrenchWordShowsItsVietnameseThenItsEnglish() throws {
+    @Test func aFrenchWordHasAVietnameseTabThenAnEnglishOne() throws {
         let app = try Harness()
         try app.search("aller")
+        #expect(try app.tabs == ["VI", "EN"])
+        #expect(try app.state("tab") == "vietnamese")
         #expect(try app.state("translated") == "đi")
-        #expect(try app.state("translatedTag") == "VI")
-        #expect(try app.state("alsoTranslated") == "to go / to be")
-        #expect(try app.state("alsoTranslatedTag") == "EN")
-        #expect(try app.state("senses.0.heading") == Harness.copy.sensesHeading(.vietnamese))
-        #expect(try app.state("senses.2.heading") == Harness.copy.sensesHeading(.english))
-        #expect(try app.state("senses.2.explain") == "to go; to move")
-        #expect(try app.state("senses.2.number") == 1)
-        #expect(try app.state("senses.2.examples.0.targetTranslation") == "I'm going to Paris.")
+        #expect((try app.state("senses", as: [Any].self))?.count == 2, "rien de l'anglais ici")
+
+        // Glisser vers la gauche, ou toucher EN.
+        try app.do("showTab", #"{"name":"english"}"#)
+        #expect(try app.state("tab") == "english")
+        #expect(try app.state("translated") == "to go / to be")
+        #expect(try app.state("senses.0.explain") == "to go; to move")
+        #expect(try app.state("senses.0.number") == 1)
+        #expect(try app.state("senses.0.examples.0.targetTranslation") == "I'm going to Paris.")
+        // Un mot français n'a pas d'onglet français.
+        try app.do("showTab", #"{"name":"french"}"#)
+        #expect(try app.state("tab") == "english")
     }
 
     @Test func aMarkIsReadOnlyRightAfterTheCategory() {
@@ -1114,7 +1120,24 @@ import Testing
         #expect(meanings.allSatisfy { $0["isSelected"] as? Bool == true })
         #expect(try app.state("meaningsTitle") == Harness.copy.meaningsIn)
         try app.search("aller")
-        #expect(try app.state("alsoTranslated") == "to go / to be")
+        #expect(try app.tabs == ["VI", "EN"])
+    }
+
+    @Test func thePanelSaysWhichTabsAWordWillOpen() throws {
+        let app = try Harness(searchIn: "all")
+        #expect(try app.state("searchHint") == Harness.copy.searchHint(only: nil))
+        #expect(try app.state("routes.0.from") == "FR")
+        #expect(try app.state("routes.0.to") == ["VI", "EN"])
+        #expect(try app.state("routes.1.to") == ["VI", "FR"])
+        #expect(try app.state("routes.2.to") == ["FR", "EN"])
+        // Qui n'apprend que l'anglais : anglais ⇄ vietnamien, un onglet chacun.
+        try app.do("toggleSearch", #"{"name":"french"}"#)
+        try app.do("toggleMeaning", #"{"name":"french"}"#)
+        #expect((try app.state("routes", as: [Any].self))?.count == 2)
+        #expect(try app.state("routes.0.to") == ["VI"])
+        #expect(try app.state("routes.1.to") == ["EN"])
+        try app.do("setLanguage", #"{"name":"english"}"#)
+        #expect(try app.state("searchHint") == Harness.copy.searchHint(only: .english))
     }
 
     @Test func oneLanguageAloneHoldsForEveryWord() throws {
@@ -1124,10 +1147,7 @@ import Testing
         #expect(try app.state("meaningLanguages.1.isSelected") == false)
         try app.search("aller")
         #expect(try app.state("translated") == "to go / to be")
-        #expect(try app.state("translatedTag") == "EN")
-        #expect(try app.state("alsoTranslated", as: String.self) == nil)
-        #expect(try app.state("senses.0.language") == "english")
-        #expect(try app.state("senses.0.heading", as: String.self) == nil)
+        #expect(try app.tabs == ["EN"])
 
         // Un mot vietnamien suit : son sens reindoo se lit en anglais.
         try app.do("back")
@@ -1135,16 +1155,13 @@ import Testing
         try app.search("đẹp")
         #expect(try app.state("senses.0.explain") == "beautiful, pretty")
         #expect(try app.state("senses.0.note", as: String.self) == nil)
-        #expect(try app.state("senses.0.heading", as: String.self) == nil)
     }
 
     @Test func untickingALanguageHidesItAndTheLastStays() throws {
         let app = try Harness()
         try app.do("toggleMeaning", #"{"name":"english"}"#)
         try app.search("aller")
-        #expect(try app.state("alsoTranslated", as: String.self) == nil)
-        let languages = (try app.state("senses", as: [[String: Any]].self) ?? []).compactMap { $0["language"] as? String }
-        #expect(Set(languages) == ["vietnamese"])
+        #expect(try app.tabs == ["VI"])
         try app.do("back")
         try app.do("toggleMeaning", #"{"name":"vietnamese"}"#)
         try app.do("toggleMeaning", #"{"name":"french"}"#)
@@ -1159,18 +1176,17 @@ import Testing
         try app.do("moveMeaning", #"{"from":2,"to":0}"#)
         #expect(try app.state("meaningLanguages.0.language") == "english")
         try app.search("aller")
-        #expect(try app.state("translatedTag") == "EN")
-        #expect(try app.state("alsoTranslatedTag") == "VI")
-        #expect(try app.state("senses.0.language") == "english")
-        #expect(try app.state("senses.0.heading") == Harness.copy.sensesHeading(.english))
+        #expect(try app.tabs == ["EN", "VI"])
+        #expect(try app.state("tab") == "english")
 
-        // Un mot vietnamien : l'anglais devant, le sens reindoo en anglais,
-        // le français dessous.
+        // Un mot vietnamien : l'onglet anglais d'abord, puis le français, où
+        // se lit la note, écrite en français.
         try app.do("back")
         try app.do("setLanguage", #"{"name":"vietnamese"}"#)
         try app.search("đẹp")
         #expect(try app.state("senses.0.explain") == "beautiful, pretty")
-        #expect(try app.state("senses.0.alsoTag") == "FR")
+        #expect(try app.state("senses.0.note", as: String.self) == nil)
+        try app.do("showTab", #"{"name":"french"}"#)
         #expect(try app.state("senses.0.note", as: String.self) != nil)
     }
 
@@ -1179,24 +1195,17 @@ import Testing
         try app.do("showLanguages", #"{"name":"french"}"#)
         try app.do("setLanguage", #"{"name":"french"}"#)
         try app.search("aller")
-        #expect(try app.state("alsoTranslated", as: String.self) != nil)
-    }
-
-    @Test func theHeadingNamesTheLanguageNotTheSource() throws {
-        let app = try Harness()
-        try app.search("aller")
-        let headings = (try app.state("senses", as: [[String: Any]].self) ?? []).compactMap { $0["heading"] as? String }
-        #expect(headings == [Harness.copy.sensesHeading(.vietnamese), Harness.copy.sensesHeading(.english)])
-        #expect(Copy(.french).sensesHeading(.english) == "Anglais")
+        #expect(try app.tabs == ["VI", "EN"])
     }
 
     @Test func theCategoryStandsAboveTheSenseInTheLanguageOfTheWord() throws {
         let app = try Harness()
         try app.search("aller")
-        #expect(try app.state("senses.2.category") == "Verbe")
-        #expect(try app.state("senses.2.explain") == "to go; to move")
+        try app.do("showTab", #"{"name":"english"}"#)
+        #expect(try app.state("senses.0.category") == "Verbe")
+        #expect(try app.state("senses.0.explain") == "to go; to move")
         // La suivante, même catégorie : pas répétée.
-        #expect(try app.state("senses.3.category", as: String.self) == nil)
+        #expect(try app.state("senses.1.category", as: String.self) == nil)
         #expect(Copy(.french).partOfSpeech("Danh từ") == "Nom")
         #expect(Copy(.english).partOfSpeech("Nom commun") == "Noun")
         #expect(Copy(.french).partOfSpeech("familier") == nil)

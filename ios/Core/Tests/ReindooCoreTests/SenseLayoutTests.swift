@@ -6,20 +6,19 @@ import Testing
 /// carte par catégorie, une longue carte se replie.
 @MainActor
 @Suite struct SenseLayout {
-    private func sense(_ index: Int, _ explain: String, category: String? = nil, heading: String? = nil, language: Language = .vietnamese) -> EntryViewModel.SenseState {
+    private func sense(_ index: Int, _ explain: String, category: String? = nil) -> EntryViewModel.SenseState {
         EntryViewModel.SenseState(
-            index: index, number: index + 1, heading: heading, language: language, category: category,
-            explain: explain, also: nil, alsoTag: nil, note: nil, examples: [],
+            index: index, number: index + 1, category: category,
+            explain: explain, note: nil, examples: [],
             synonymsTitle: "", synonyms: [], antonymsTitle: "", antonyms: []
         )
     }
 
     @Test func aSenseThatOnlyRepeatsTheTopLineGoes() {
-        let senses = [sense(0, "Học sinh.", category: "Danh từ", heading: "Tiếng Việt"), sense(1, "Học trò, môn đệ.")]
-        let kept = EntryViewModel.withoutEcho(senses, of: ["học sinh"])
+        let senses = [sense(0, "Học sinh.", category: "Danh từ"), sense(1, "Học trò, môn đệ.")]
+        let kept = EntryViewModel.withoutEcho(senses, of: "học sinh")
         #expect(kept.map(\.explain) == ["Học trò, môn đệ."])
-        // Le titre et la catégorie passent au suivant ; le numéro repart de 1.
-        #expect(kept[0].heading == "Tiếng Việt")
+        // La catégorie passe au suivant ; le numéro repart de 1.
         #expect(kept[0].category == "Danh từ")
         #expect(kept[0].number == 1)
         #expect(kept[0].index == 0)
@@ -28,10 +27,10 @@ import Testing
     @Test func aSenseThatSaysMoreStays() {
         var richer = sense(0, "học sinh")
         richer.examples = [Example(sourceSentence: "Un bon élève.", targetTranslation: "Một học sinh giỏi.")]
-        #expect(EntryViewModel.withoutEcho([richer], of: ["học sinh"]).count == 1)
-        #expect(EntryViewModel.withoutEcho([sense(0, "Học sinh, học trò.")], of: ["học sinh"]).count == 1)
+        #expect(EntryViewModel.withoutEcho([richer], of: "học sinh").count == 1)
+        #expect(EntryViewModel.withoutEcho([sense(0, "Học sinh, học trò.")], of: "học sinh").count == 1)
         // Une précision que la tête a perdue, comme la mise en garde d'une insulte.
-        #expect(EntryViewModel.withoutEcho([sense(0, "Học sinh (từ miệt thị, không nên dùng).")], of: ["học sinh"]).count == 1)
+        #expect(EntryViewModel.withoutEcho([sense(0, "Học sinh (từ miệt thị, không nên dùng).")], of: "học sinh").count == 1)
     }
 
     @Test func oneCardPerCategoryAndALongOneFolds() {
@@ -66,20 +65,19 @@ import Testing
     }
 
     @Test func theGenderJoinsTheCategoryInTheLanguageOfTheWord() {
-        for order in [[Language.english, .vietnamese], [.vietnamese, .english]] {
-            let shown = EntryViewModel.glosses(of: abonnement, edition: Edition(name: nil), copy: Copy(.vietnamese), order: order)
+        for language in [Language.english, .vietnamese] {
+            let senses = EntryViewModel.senses(of: abonnement, in: language, edition: .reindoo, copy: Copy(.vietnamese))
             // Le deuxième sens reprend le genre du premier, donc sa carte.
-            #expect(shown.senses.map(\.category) == ["Nom masculin", nil, "Nom féminin", "Verbe"])
-            #expect(!shown.senses.contains { $0.explain.contains("giống") || $0.also?.contains("giống") == true })
+            #expect(senses.map(\.category) == ["Nom masculin", nil, "Nom féminin", "Verbe"])
+            #expect(!senses.contains { $0.explain.contains("giống") })
         }
     }
 
-    @Test func twoLanguagesCarryATagEachAndOneCarriesNone() {
+    @Test func aTabReadsOneLanguageOnly() {
         let copy = Copy(.vietnamese)
-        let both = EntryViewModel.glosses(of: abonnement, edition: Edition(name: nil), copy: copy, order: [.english, .vietnamese]).senses[0]
-        #expect(both.explain == "subscription, plan" && both.explainTag == "EN")
-        #expect(both.also == "thuê bao, gói đăng ký (điện thoại)" && both.alsoTag == "VI")
-        let one = EntryViewModel.glosses(of: abonnement, edition: Edition(name: nil), copy: copy, order: [.english, .vietnamese], hidden: [.english]).senses[0]
-        #expect(one.explain == "thuê bao, gói đăng ký (điện thoại)" && one.explainTag == nil && one.also == nil)
+        let english = EntryViewModel.senses(of: abonnement, in: .english, edition: .reindoo, copy: copy)
+        #expect(english.map(\.explain) == ["subscription, plan", "pass", "card", "subscribe"])
+        let vietnamese = EntryViewModel.senses(of: abonnement, in: .vietnamese, edition: .reindoo, copy: copy)
+        #expect(vietnamese.map(\.explain) == ["thuê bao, gói đăng ký (điện thoại)", "[thân mật] vé tháng", "thẻ", "đăng ký"])
     }
 }

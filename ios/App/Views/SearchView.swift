@@ -73,16 +73,16 @@ struct SearchView: View {
         }
         .toolbar {
             HerdToolbarItem()
-            // Un seul bouton réglages. Il ouvre un petit panneau sous le
-            // doigt : où l'on cherche → en quoi on lit.
+            // Un seul bouton réglages : ce qu'on tape, et en quoi on le lit.
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showsSettings = true } label: {
                     Label(state.settingsTitle, systemImage: "slider.horizontal.3")
                 }
                 .accessibilityIdentifier("search.settings")
-                .popover(isPresented: $showsSettings) {
+                .sheet(isPresented: $showsSettings) {
                     LanguageSettings(model: model)
-                        .presentationCompactAdaptation(.popover)
+                        .presentationDetents([.large])
+                        .presentationDragIndicator(.visible)
                 }
             }
         }
@@ -263,93 +263,79 @@ private struct FloatingPill: ViewModifier {
     }
 }
 
-/// Deux colonnes de trois langues, une flèche entre elles. Toucher coche ;
-/// maintenir et glisser range. Le haut passe devant.
+/// Le panneau des langues, de haut en bas : ce qu'on tape, en quoi on le lit,
+/// et ce que ça donne. Toucher coche ; maintenir et glisser range.
 private struct LanguageSettings: View {
     let model: SearchViewModel
 
     var body: some View {
         let state = model.state
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 4) {
-                LanguageColumn(
-                    title: state.searchInTitle, options: state.searchLanguages, id: "search",
-                    toggle: { model.send(.toggleSearch($0)) },
-                    move: { model.send(.moveSearch(from: $0, to: $1)) }
-                )
-                Image(systemName: "arrow.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 62)
-                    .accessibilityHidden(true)
-                LanguageColumn(
-                    title: state.meaningsTitle, options: state.meaningLanguages, id: "meanings",
-                    toggle: { model.send(.toggleMeaning($0)) },
-                    move: { model.send(.moveMeaning(from: $0, to: $1)) }
-                )
+        NavigationStack {
+            List {
+                Section {
+                    LanguageRows(
+                        options: state.searchLanguages, id: "search",
+                        toggle: { model.send(.toggleSearch($0)) },
+                        move: { model.send(.moveSearch(from: $0, to: $1)) }
+                    )
+                } header: { Text(state.searchInTitle).textCase(nil) } footer: { Text(state.searchHint) }
+                Section {
+                    LanguageRows(
+                        options: state.meaningLanguages, id: "meanings",
+                        toggle: { model.send(.toggleMeaning($0)) },
+                        move: { model.send(.moveMeaning(from: $0, to: $1)) }
+                    )
+                } header: { Text(state.meaningsTitle).textCase(nil) } footer: { Text(state.reorderHint) }
+                // « EN → VI FR » : les onglets qu'un mot anglais ouvrira.
+                Section {
+                    ForEach(state.routes, id: \.from) { route in
+                        HStack(spacing: 10) {
+                            LanguageTag(route.from)
+                            Image(systemName: "arrow.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            ForEach(route.to, id: \.self) { LanguageTag($0) }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(route.from) → \(route.to.joined(separator: ", "))")
+                    }
+                } header: { Text(state.routesTitle).textCase(nil) }
             }
-            Text(state.reorderHint)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
+            .navigationTitle(state.settingsTitle)
+            .navigationBarTitleDisplayMode(.inline)
         }
-        .padding(.vertical, 12)
-        .frame(width: 372)
         .sensoryFeedback(.selection, trigger: state.searchLanguages)
         .sensoryFeedback(.selection, trigger: state.meaningLanguages)
     }
 }
 
-private struct LanguageColumn: View {
-    let title: String
+private struct LanguageRows: View {
     let options: [SearchViewModel.LanguageOption]
     let id: String
     let toggle: (Language) -> Void
     let move: (Int, Int) -> Void
-    private static let row: CGFloat = 46
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 10)
-            List {
-                ForEach(options, id: \.language) { option in
-                    HStack(spacing: 6) {
-                        // La poignée dit qu'on peut glisser.
-                        Image(systemName: "line.3.horizontal")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
-                        Text(option.label)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                        Spacer(minLength: 0)
-                        Image(systemName: "checkmark")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.tint)
-                            .opacity(option.isSelected ? 1 : 0)
-                    }
-                    .frame(height: Self.row)
-                    .contentShape(.rect)
-                    .onTapGesture { toggle(option.language) }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(option.isSelected ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityIdentifier("\(id).\(option.language.rawValue)")
-                    .listRowInsets(EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10))
-                }
-                .onMove { source, destination in
-                    if let from = source.first { move(from, destination) }
-                }
+        ForEach(options, id: \.language) { option in
+            HStack(spacing: 12) {
+                Image(systemName: option.isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(option.isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                Text(option.label)
+                Spacer(minLength: 0)
+                // La poignée dit qu'on peut glisser.
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
-            .listStyle(.plain)
-            .scrollDisabled(true)
-            // Des lignes de hauteur fixe, sans marge de défilement : les
-            // trois tiennent, la troisième n'est plus coupée.
-            .environment(\.defaultMinListRowHeight, Self.row)
-            .contentMargins(.vertical, 0, for: .scrollContent)
-            .frame(height: Self.row * 3 + 2)
+            .contentShape(.rect)
+            .onTapGesture { toggle(option.language) }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(option.isSelected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityIdentifier("\(id).\(option.language.rawValue)")
+        }
+        .onMove { source, destination in
+            if let from = source.first { move(from, destination) }
         }
     }
 }

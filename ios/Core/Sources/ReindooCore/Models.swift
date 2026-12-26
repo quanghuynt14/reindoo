@@ -60,14 +60,13 @@ public struct Example: Codable, Equatable, Sendable {
         self.also = also?.isEmpty == false ? also : nil
     }
 
-    /// L'exemple tel qu'on le montre : la langue du sens d'abord, l'autre
-    /// dessous si elle est cochée. Sans traduction dans la langue demandée,
-    /// on garde celle qu'on a.
-    func arranged(alsoFirst: Bool, both: Bool) -> Example {
-        guard let also else { return self }
+    /// L'exemple traduit dans une langue, une seule. Dans la troisième, une
+    /// phrase pas encore traduite reste sans traduction : le vietnamien n'a
+    /// rien à faire sur la page de l'anglais.
+    func translated(inThird: Bool) -> Example {
         var shown = self
-        if alsoFirst { shown.targetTranslation = also }
-        shown.also = both ? (alsoFirst ? targetTranslation : also) : nil
+        if inThird { shown.targetTranslation = also ?? "" }
+        shown.also = nil
         return shown
     }
 

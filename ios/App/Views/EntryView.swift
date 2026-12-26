@@ -4,6 +4,8 @@ import SwiftUI
 struct EntryView: View {
     let model: EntryViewModel
     @State private var notice: String?
+    /// La hauteur de chaque page : l'entrée prend celle de la page ouverte.
+    @State private var heights: [Language: CGFloat] = [:]
 
     var body: some View {
         let state = model.state
@@ -13,11 +15,10 @@ struct EntryView: View {
             VStack(alignment: .leading, spacing: 14) {
                 switch state.status {
                 case .found: found(state)
-                case .notFound: notFound(state)
+                case .notFound: notFound(state).padding(.horizontal, Theme.margin)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.margin)
             .padding(.vertical, Theme.gap)
         }
         .background(Color(.systemGroupedBackground))
@@ -101,25 +102,70 @@ struct EntryView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            // Les deux autres langues, l'une sous l'autre, chacune étiquetée.
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if let tag = state.translatedTag { LanguageTag(tag) }
-                Text(state.translated)
-                    .font(.title2.weight(.medium))
-                    .foregroundStyle(.tint)
+            LanguageTabs(pages: state.pages, selected: state.tab) { language in
+                withAnimation(.snappy) { model.send(.showTab(language)) }
             }
-            .padding(.top, 6)
-            if let also = state.alsoTranslated, let tag = state.alsoTranslatedTag {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    LanguageTag(tag)
-                    Text(also)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
+            .padding(.top, 8)
+        }
+        .padding(.horizontal, Theme.margin)
+
+        // Les pages glissent sous le doigt, comme les onglets le disent.
+        let height = state.tab.flatMap { heights[$0] }
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(state.pages) { page in
+                    VStack(alignment: .leading, spacing: 14) { meanings(page, state) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Theme.margin)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[page.language] = $0 }
+                        .containerRelativeFrame(.horizontal)
+                        .frame(height: height, alignment: .top)
+                        .clipped()
+                        // L'autre page est hors de l'écran : VoiceOver ne la lit pas.
+                        .accessibilityHidden(page.language != state.tab)
                 }
-                .accessibilityIdentifier("entry.alsoTranslated")
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollDisabled(state.pages.count < 2)
+        .scrollPosition(id: Binding(
+            get: { model.state.tab },
+            set: { if let language = $0 { model.send(.showTab(language)) } }
+        ))
+        .animation(.snappy, value: height)
+        .sensoryFeedback(.selection, trigger: state.tab)
+
+        // Ce qui ne dépend pas de la langue où on lit.
+        VStack(alignment: .leading, spacing: 14) {
+            if let conjugation = state.conjugation {
+                ConjugationCard(conjugation: conjugation) { model.send(.toggleConjugation) }
+            }
+
+            if !state.derived.isEmpty {
+                WordChips(title: state.derivedTitle, words: state.derived) { model.send(.open($0)) }
+            }
+
+            if let wiki = state.wiki, let url = URL(string: wiki) {
+                Link(destination: url) {
+                    Label("Wiktionary", systemImage: "arrow.up.right")
+                        .font(.footnote)
+                }
+                .foregroundStyle(.secondary)
             }
         }
-        .padding(.bottom, 10)
+        .padding(.horizontal, Theme.margin)
+    }
+
+    /// Une page : le mot lu dans une seule langue.
+    @ViewBuilder
+    private func meanings(_ page: EntryViewModel.Page, _ state: EntryViewModel.State) -> some View {
+        Text(page.translated)
+            .font(.title2.weight(.medium))
+            .foregroundStyle(.tint)
+            .padding(.bottom, 6)
 
         if state.matchedNote != nil || !state.alsoFrom.isEmpty {
             VStack(alignment: .leading, spacing: Theme.gap) {
@@ -164,15 +210,9 @@ struct EntryView: View {
         }
 
         // Une catégorie, une carte : les sens s'y suivent, numérotés, sous un
-        // trait fin. Le titre de langue et la catégorie restent sur le fond.
-        ForEach(state.senseGroups, id: \.id) { group in
+        // trait fin. La catégorie reste sur le fond.
+        ForEach(page.senseGroups, id: \.id) { group in
             VStack(alignment: .leading, spacing: 8) {
-                if let heading = group.heading {
-                    Text(heading)
-                        .font(.title3.weight(.bold))
-                        .padding(.top, group.id == 0 ? 0 : Theme.gap)
-                        .accessibilityAddTraits(.isHeader)
-                }
                 if let category = group.category {
                     Text(category)
                         .font(.caption.weight(.semibold))
@@ -184,7 +224,7 @@ struct EntryView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(group.shown.enumerated()), id: \.element) { offset, index in
                         if offset > 0 { Divider().padding(.vertical, 14) }
-                        SenseRow(sense: state.senses[index], numbered: state.senses.count > 1) { model.send(.open($0)) }
+                        SenseRow(sense: page.senses[index], numbered: page.senses.count > 1) { model.send(.open($0)) }
                     }
                     if let more = group.moreLabel {
                         Divider().padding(.vertical, 12)
@@ -203,30 +243,14 @@ struct EntryView: View {
 
         // Le sens d'abord, la grammaire ensuite. « went » ne dit que « quá khứ
         // của go » : le mot de base vient avec son sens, et se touche pour s'ouvrir.
-        if !state.roots.isEmpty {
-            RootsCard(title: state.rootsTitle, roots: state.roots) { model.send(.open($0)) }
+        if !page.roots.isEmpty {
+            RootsCard(title: state.rootsTitle, roots: page.roots) { model.send(.open($0)) }
                 .accessibilityIdentifier("entry.roots")
         }
         // « suis » ouvert sur « être » : suivre aussi, avec ses lectures.
-        if !state.alsoForms.isEmpty {
-            RootsCard(title: state.alsoFormsTitle, roots: state.alsoForms) { model.send(.open($0)) }
+        if !page.alsoForms.isEmpty {
+            RootsCard(title: state.alsoFormsTitle, roots: page.alsoForms) { model.send(.open($0)) }
                 .accessibilityIdentifier("entry.alsoForms")
-        }
-
-        if let conjugation = state.conjugation {
-            ConjugationCard(conjugation: conjugation) { model.send(.toggleConjugation) }
-        }
-
-        if !state.derived.isEmpty {
-            WordChips(title: state.derivedTitle, words: state.derived) { model.send(.open($0)) }
-        }
-
-        if let wiki = state.wiki, let url = URL(string: wiki) {
-            Link(destination: url) {
-                Label("Wiktionary", systemImage: "arrow.up.right")
-                    .font(.footnote)
-            }
-            .foregroundStyle(.secondary)
         }
     }
 
@@ -263,9 +287,39 @@ struct EntryView: View {
     }
 }
 
-/// Un sens dans sa carte : le numéro à gauche, la glose en gras, l'autre
-/// langue dessous, puis les exemples, plus petits, en retrait. Ce qu'on
-/// cherche se lit d'abord ; le reste attend qu'on le veuille.
+/// Les langues où le mot se lit, sur une ligne : « VI  FR ». Celle qu'on lit
+/// est pleine, l'autre attend. Une seule langue, un seul onglet.
+private struct LanguageTabs: View {
+    let pages: [EntryViewModel.Page]
+    let selected: Language?
+    let show: (Language) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(pages) { page in
+                let isOn = page.language == selected
+                Button { show(page.language) } label: {
+                    Text(page.tag)
+                        .font(.subheadline.weight(.bold).monospaced())
+                        .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 6)
+                        .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.tertiarySystemFill)), in: .capsule)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(page.name)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+                .accessibilityIdentifier("entry.tab.\(page.language.rawValue)")
+            }
+        }
+    }
+}
+
+/// Un sens dans sa carte : le numéro à gauche, la glose en gras, puis les
+/// exemples, plus petits, en retrait. Ce qu'on cherche se lit d'abord ; le
+/// reste attend qu'on le veuille.
 private struct SenseRow: View {
     let sense: EntryViewModel.SenseState
     let numbered: Bool
@@ -286,25 +340,10 @@ private struct SenseRow: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 6) {
-                // Deux langues : chacune son étiquette, l'une sous l'autre.
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if let tag = sense.explainTag { LanguageTag(tag) }
-                    Text(sense.explain)
-                        .font(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
-                }
-                if let also = sense.also, let tag = sense.alsoTag {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        LanguageTag(tag)
-                        Text(also)
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
-                }
-            }
+            Text(sense.explain)
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
             if !sense.examples.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(sense.examples, id: \.sourceSentence) { example in
@@ -318,18 +357,15 @@ private struct SenseRow: View {
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
-                            Text(example.targetTranslation)
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
+                            // Pas encore traduite dans cette langue : la phrase reste seule.
+                            if !example.targetTranslation.isEmpty {
+                                Text(example.targetTranslation)
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                            }
                             if let pinyin = example.pinyin, example.pinyinReadsTranslation {
                                 Text(pinyin)
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            // La même phrase dans l'autre langue cochée.
-                            if let also = example.also {
-                                Text(also)
-                                    .font(.callout)
                                     .foregroundStyle(.secondary)
                             }
                         }

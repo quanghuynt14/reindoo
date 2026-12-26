@@ -23,7 +23,12 @@ public final class SearchViewModel: Introspectable {
         public var settingsTitle = ""
         public var searchInTitle = ""
         public var meaningsTitle = ""
+        public var searchHint = ""
         public var reorderHint = ""
+        /// Ce que le réglage donne : « EN → VI, FR », une ligne par langue
+        /// où l'on cherche, avec les onglets qu'un mot ouvrira.
+        public var routesTitle = ""
+        public var routes: [Route] = []
         public var prompt = ""
         /// La croix du champ.
         public var clearLabel = ""
@@ -55,6 +60,11 @@ public final class SearchViewModel: Introspectable {
         public var meaning: String
         /// Le mot que la ligne ouvre dans le dictionnaire ; nil s'il n'y est pas.
         public var word: String?
+    }
+
+    public struct Route: Codable, Equatable, Sendable {
+        public var from: String
+        public var to: [String]
     }
 
     /// Une ligne du panneau. Le nom de la langue suit l'interface.
@@ -143,6 +153,7 @@ public final class SearchViewModel: Introspectable {
         state.searchInTitle = copy.searchIn
         state.meaningsTitle = copy.meaningsIn
         state.reorderHint = copy.reorderHint
+        state.routesTitle = copy.tabsExample
         greet()
         refresh()
     }
@@ -269,6 +280,14 @@ public final class SearchViewModel: Introspectable {
         state.language = language
         state.prompt = language.map(copy.searchPrompt) ?? copy.searchPromptEverywhere
         state.searchLanguages = options(search)
+        state.searchHint = copy.searchHint(only: language)
+        let meanings = self.meanings
+        state.routes = searched.map { from in
+            let read = meanings.chosen.filter { $0 != from }
+            // Seule sa propre langue est cochée : l'entrée montre toutes les autres.
+            let to = read.isEmpty ? meanings.order.filter { $0 != from } : read
+            return Route(from: copy.languageTag(from), to: to.map(copy.languageTag))
+        }
         let meaningOptions = options(meanings)
         if meaningOptions != state.meaningLanguages { known = [:] }
         state.meaningLanguages = meaningOptions

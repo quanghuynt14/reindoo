@@ -207,17 +207,23 @@ public struct Copy: Equatable, Sendable {
     public var synonyms: String { pick("Synonyms", "Synonymes", "Đồng nghĩa") }
     public var antonyms: String { pick("Antonyms", "Antonymes", "Trái nghĩa") }
     public var derived: String { pick("Derived words", "Dérivés", "Từ phái sinh") }
-    /// Quand l'entrée lit deux langues de sens, chacune a son titre : son
-    /// nom, rien d'autre. D'où vient le sens ne sert pas à qui le lit.
-    public func sensesHeading(_ language: Language) -> String { languageName(language) }
-    /// Le menu de la page Dictionnaire : où chercher, et dans quelle langue
-    /// lire les sens.
-    public var dictionarySettings: String { pick("Settings", "Réglages", "Cài đặt") }
-    public var searchIn: String { pick("Search in", "Chercher dans", "Tra trong") }
-    public var meaningsIn: String { pick("Meanings in", "Sens en", "Nghĩa bằng") }
-    public var reorderHint: String {
-        pick("Tap to tick. Hold and drag to reorder.", "Touchez pour cocher. Maintenez et glissez pour ranger.", "Chạm để tích. Giữ và kéo để đổi thứ tự.")
+    /// Le panneau de la page Dictionnaire : ce qu'on tape, et dans quelles
+    /// langues le lire.
+    public var dictionarySettings: String { pick("Languages", "Langues", "Ngôn ngữ") }
+    public var searchIn: String { pick("I look up words in", "Je cherche des mots en", "Tôi tra từ") }
+    public var meaningsIn: String { pick("Translate into", "Traduire en", "Dịch ra") }
+    /// Sous les langues de recherche : une seule, ou l'app la reconnaît.
+    public func searchHint(only language: Language?) -> String {
+        guard let language else {
+            return pick("Just type: the app recognizes the language.", "Tapez : l'app reconnaît la langue.", "Cứ gõ, app tự nhận ra tiếng nào.")
+        }
+        let name = languageInline(language)
+        return pick("\(name) words only.", "Seulement des mots en \(name).", "Chỉ tra từ \(name).")
     }
+    public var reorderHint: String {
+        pick("The top one opens first. Hold and drag to reorder.", "Celle du haut s'ouvre en premier. Maintenez et glissez pour ranger.", "Tiếng ở trên hiện trước. Giữ và kéo để đổi thứ tự.")
+    }
+    public var tabsExample: String { pick("What you get", "Ce que vous verrez", "Kết quả") }
 
     /// La copie qui dit la grammaire d'un mot : celle de sa langue. Un mot
     /// chinois garde celle de l'interface, faute d'interface chinoise.
