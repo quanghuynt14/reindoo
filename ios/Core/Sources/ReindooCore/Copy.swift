@@ -67,7 +67,7 @@ public struct Copy: Equatable, Sendable {
     // MARK: Onglets
 
     public var tabSearch: String { pick("Dictionary", "Dictionnaire", "Từ điển") }
-    public var tabReview: String { pick("Reels", "Reels", "Lướt ôn") }
+    public var tabReview: String { "Reels" }
     public var tabHistory: String { pick("History", "Historique", "Lịch sử") }
     public var tabDialogue: String { pick("Stories", "Dialogues", "Trò chuyện") }
 
@@ -327,7 +327,7 @@ public struct Copy: Equatable, Sendable {
 
     public var remove: String { pick("Delete", "Supprimer", "Xoá") }
 
-    // MARK: Lướt ôn
+    // MARK: Reels
 
     public var reviewEmpty: String {
         pick(
@@ -364,23 +364,23 @@ public struct Copy: Equatable, Sendable {
     /// deux fois par tour dans le reel. Le bouton et sa phrase le disent.
     public var like: String { pick("Review more often", "Revoir plus souvent", "Ôn nhiều hơn") }
     public var likedNotice: String {
-        pick("You will see this word twice as often in Reels.",
+        pick("You will see this word twice as often in \(tabReview).",
              "Ce mot reviendra deux fois plus souvent dans \(tabReview).",
-             "Từ này sẽ quay lại nhiều gấp đôi trong Lướt ôn.")
+             "Từ này sẽ quay lại nhiều gấp đôi trong \(tabReview).")
     }
     public var unlikedNotice: String {
         pick("Back to the normal pace.", "Ce mot revient au rythme normal.", "Từ này trở lại nhịp ôn bình thường.")
     }
-    /// Retirer un mot du reel pour de bon : il quitte aussi l'historique.
+    /// Retirer un mot du reel : l'historique le garde.
     public var removeWord: String { pick("Remove", "Retirer", "Bỏ từ") }
     public func removeTitle(_ word: String) -> String {
         pick("Stop reviewing “\(word)”?", "Ne plus revoir « \(word) » ?", "Không ôn “\(word)” nữa?")
     }
     public var removeMessage: String {
         pick(
-            "It leaves your history and the reel. Look it up again to bring it back.",
-            "Il quitte l'historique et le reel. Le chercher à nouveau le fait revenir.",
-            "Từ này sẽ ra khỏi lịch sử và Lướt ôn. Tra lại để đưa nó trở lại."
+            "It only leaves \(tabReview) and stays in your history. Look it up again to bring it back.",
+            "Il quitte seulement \(tabReview) et reste dans l'historique. Le chercher à nouveau le fait revenir.",
+            "Từ này chỉ ra khỏi \(tabReview), vẫn còn trong lịch sử. Tra lại để đưa nó trở lại."
         )
     }
     public var cancel: String { pick("Cancel", "Annuler", "Huỷ") }

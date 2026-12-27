@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Le reel (« Lướt ôn ») : les mots déjà cherchés, une carte par écran, sans
+/// Le reel (« Reels ») : les mots déjà cherchés, une carte par écran, sans
 /// fin. Le mot d'abord, le sens ensuite — ou l'inverse, au choix. De temps en
 /// temps une surprise : une question, un mot nouveau, un compte de la série.
 @MainActor
@@ -287,7 +287,7 @@ public final class ReviewViewModel: Introspectable {
     public func send(_ action: Action) {
         switch action {
         case .appear:
-            if (try? user.history(limit: Self.deckLimit)) != dealtFrom {
+            if (try? user.toReview(limit: Self.deckLimit)) != dealtFrom {
                 deal()
             } else {
                 refreshLikes()
@@ -416,14 +416,14 @@ public final class ReviewViewModel: Introspectable {
         }
     }
 
-    /// Le mot quitte l'historique, et ses cartes à venir le paquet. Celles
-    /// déjà passées restent : on ne réécrit pas ce qu'on a vu. La carte
+    /// Le mot quitte le reel, pas l'historique, et ses cartes à venir le
+    /// paquet. Celles déjà passées restent : on ne réécrit pas ce qu'on a vu. La carte
     /// suivante prend la place.
     private func remove(at index: Int) {
         let card = state.cards[index]
         let key = WordKey(card.language, card.word)
-        guard (try? user.forget(key)) != nil else { return }
-        dealtFrom = (try? user.history(limit: Self.deckLimit)) ?? []
+        guard (try? user.stopReviewing(key)) != nil else { return }
+        dealtFrom = (try? user.toReview(limit: Self.deckLimit)) ?? []
         if memoCard(isFor: key) { state.memoCard = nil }
         // Les bornes d'abord : lire `state` pendant qu'on le modifie arrête l'app.
         let from = min(index, state.position)
@@ -475,7 +475,7 @@ public final class ReviewViewModel: Introspectable {
 
     /// Repart de zéro : un historique relu, un premier tour, la première carte.
     private func deal() {
-        dealtFrom = (try? user.history(limit: Self.deckLimit)) ?? []
+        dealtFrom = (try? user.toReview(limit: Self.deckLimit)) ?? []
         state.cards = []
         state.position = 0
         issued = [:]
@@ -670,7 +670,7 @@ public final class ReviewViewModel: Introspectable {
     /// qu'il est en train de revoir.
     private func discovery(liked: Set<WordKey>) -> Card? {
         guard let language = filter ?? state.cards.last(where: { $0.kind == .word })?.language else { return nil }
-        let known = Set((dealtFrom ?? []).map(\.key))
+        let known = Set((dealtFrom ?? []).map(\.key)).union((try? user.unreviewed()) ?? [])
         let found = ((try? lexicon.sample(language, limit: 8, pick: draw)) ?? []).first { entry in
             !entry.translated.isEmpty
                 && !lexicon.pointsElsewhere(entry)

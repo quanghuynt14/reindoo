@@ -655,7 +655,7 @@ import Testing
         #expect(liked, "le cœur posé dans l'entrée se voit sur les cartes")
     }
 
-    @Test func aJunkWordLeavesTheReelForGood() throws {
+    @Test func aJunkWordLeavesTheReelButNotTheHistory() throws {
         let app = try Harness(.returning)
         try app.do("selectTab", #"{"name":"review"}"#)
         #expect(try app.state("cards.1.word") == "élève")
@@ -668,14 +668,20 @@ import Testing
         #expect(try app.state("position") == 1)
         #expect(try app.state("cards.0.word") == "aller")
         #expect(try app.state("cards.1.word") == "go")
-        #expect(try app.app.user.history().map(\.key.word) == ["aller", "go", "venir"])
+        #expect(try app.app.user.history().map(\.key.word) == ["aller", "go", "venir", "élève"])
         let sent = try app.app.user.pendingChanges().filter { $0.key.word == "élève" }.map(\.kind)
-        #expect(sent == [Change.Kind.historyDelete], "l'effacement attend d'être envoyé")
+        #expect(!sent.contains(.historyDelete), "l'historique n'a rien perdu : rien à effacer au serveur")
 
         // Il ne revient dans aucun tour.
         try scroll(app, to: 20)
-        let later = try cards(app).dropFirst(1).filter { $0["kind"] as? String == "word" }.compactMap { $0["word"] as? String }
-        #expect(!later.contains("élève"))
+        let later = try cards(app).dropFirst(1).filter { $0["kind"] as? String != "streak" }.compactMap { $0["word"] as? String }
+        #expect(!later.contains("élève"), "ni carte, ni question, ni « mot nouveau »")
+
+        // Le relire depuis l'historique ne le ramène pas.
+        try app.do("selectTab", #"{"name":"history"}"#)
+        try app.do("open", #"{"word":"élève","language":"french"}"#)
+        try app.do("selectTab", #"{"name":"review"}"#)
+        #expect(try !words(app).contains("élève"))
 
         // Le chercher à nouveau le rend.
         try app.do("selectTab", #"{"name":"search"}"#)
@@ -939,7 +945,7 @@ import Testing
 
     @Test func theThreeLanguagesSayDifferentThings() {
         let labels = UILanguage.allCases.map { Copy($0).tabReview }
-        #expect(labels == ["Reels", "Reels", "Lướt ôn"])
+        #expect(labels == ["Reels", "Reels", "Reels"])
         #expect(Copy(.french).searchPrompt(.english) == "Chercher un mot anglais")
         #expect(Copy(.english).pending(1) == "1 change waiting to sync")
         #expect(Copy(.vietnamese).pending(0) == nil)

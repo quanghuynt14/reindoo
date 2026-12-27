@@ -98,6 +98,13 @@ public final class UserStore {
           PRIMARY KEY (language, word)
         ) WITHOUT ROWID;
         """,
+        """
+        CREATE TABLE unreviewed (
+          language TEXT NOT NULL,
+          word     TEXT NOT NULL,
+          PRIMARY KEY (language, word)
+        ) WITHOUT ROWID;
+        """,
     ]
 
     /// `path` vaut `":memory:"` pour une base jetable.
@@ -128,7 +135,8 @@ public final class UserStore {
 
     // MARK: Historique
 
-    /// Un mot n'apparaît qu'une fois : le revoir le remonte en tête.
+    /// Un mot n'apparaît qu'une fois : le revoir le remonte en tête. Retiré
+    /// du reel, il y revient.
     public func remember(_ key: WordKey) throws {
         let at = now()
         try database.transaction {
@@ -136,6 +144,7 @@ public final class UserStore {
                 "INSERT OR REPLACE INTO history (language, word, searchedAt) VALUES (?, ?, ?)",
                 arguments(key) + [.real(at.timeIntervalSince1970)]
             )
+            try database.run("DELETE FROM unreviewed WHERE language = ? AND word = ?", arguments(key))
             try enqueue(.historyAdd, key, at)
         }
     }
@@ -150,6 +159,30 @@ public final class UserStore {
 
     public func history(limit: Int = 200) throws -> [SavedWord] {
         try saved("SELECT language, word, searchedAt FROM history ORDER BY searchedAt DESC, word LIMIT \(limit)")
+    }
+
+    // MARK: Reel
+
+    /// Retire un mot du reel ; l'historique le garde. Rien ne part au serveur,
+    /// qui n'a pas de reel.
+    public func stopReviewing(_ key: WordKey) throws {
+        try database.run("INSERT OR IGNORE INTO unreviewed (language, word) VALUES (?, ?)", arguments(key))
+    }
+
+    /// Les mots retirés du reel.
+    public func unreviewed() throws -> Set<WordKey> {
+        Set(try database.query("SELECT language, word FROM unreviewed") { row in
+            Language(rawValue: row.text(0)).map { WordKey($0, row.text(1)) }
+        }.compactMap { $0 })
+    }
+
+    /// L'historique sans les mots retirés : ce que le reel fait réviser.
+    public func toReview(limit: Int) throws -> [SavedWord] {
+        try saved("""
+            SELECT language, word, searchedAt FROM history
+            WHERE NOT EXISTS (SELECT 1 FROM unreviewed u WHERE u.language = history.language AND u.word = history.word)
+            ORDER BY searchedAt DESC, word LIMIT \(limit)
+            """)
     }
 
     // MARK: Cœurs
