@@ -660,7 +660,6 @@ import Testing
         try app.do("selectTab", #"{"name":"review"}"#)
         #expect(try app.state("cards.1.word") == "élève")
         #expect(try app.state("cards.1.removeTitle") == Harness.copy.removeTitle("élève"))
-        #expect(try app.state("removeMessage") == Harness.copy.removeMessage)
 
         try app.do("setPosition", #"{"index":1}"#)
         try app.do("remove")

@@ -43,7 +43,6 @@ public final class ReviewViewModel: Introspectable {
         public var memoCard: String?
         /// Retirer un mot pour de bon : le bouton, la confirmation, l'annulation.
         public var removeLabel = ""
-        public var removeMessage = ""
         public var cancelLabel = ""
         public var listenLabel = ""
         public var readAloudLabel = ""
@@ -233,7 +232,6 @@ public final class ReviewViewModel: Introspectable {
         state.forgotLabel = copy.again
         state.swipeHint = copy.swipeHint
         state.removeLabel = copy.removeWord
-        state.removeMessage = copy.removeMessage
         state.cancelLabel = copy.cancel
         lap = (try? user.setting(Self.lapSetting)).flatMap { $0.flatMap(Int.init) } ?? 0
         if let saved = try? user.setting(Self.directionSetting), let direction = Direction(rawValue: saved) {

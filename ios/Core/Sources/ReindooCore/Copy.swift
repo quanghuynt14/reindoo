@@ -376,13 +376,6 @@ public struct Copy: Equatable, Sendable {
     public func removeTitle(_ word: String) -> String {
         pick("Stop reviewing “\(word)”?", "Ne plus revoir « \(word) » ?", "Không ôn “\(word)” nữa?")
     }
-    public var removeMessage: String {
-        pick(
-            "It only leaves \(tabReview) and stays in your history. Look it up again to bring it back.",
-            "Il quitte seulement \(tabReview) et reste dans l'historique. Le chercher à nouveau le fait revenir.",
-            "Từ này chỉ ra khỏi \(tabReview), vẫn còn trong lịch sử. Tra lại để đưa nó trở lại."
-        )
-    }
     public var cancel: String { pick("Cancel", "Annuler", "Huỷ") }
     /// Le bouton au cerveau : ce qui aide à retenir le mot.
     public var memo: String { pick("Remember it", "Pour retenir", "Mẹo nhớ") }

@@ -62,7 +62,7 @@ struct ReviewView: View {
                         listenLabel: state.listenLabel,
                         memoLabel: state.memoLabel,
                         knewLabel: state.knewLabel, forgotLabel: state.forgotLabel,
-                        removeLabel: state.removeLabel, removeMessage: state.removeMessage, cancelLabel: state.cancelLabel,
+                        removeLabel: state.removeLabel, cancelLabel: state.cancelLabel,
                         swipeHint: index == 0 ? state.swipeHint : nil,
                         meaningFirst: meaningFirst,
                         revealAfter: Self.revealAfter,
@@ -427,7 +427,6 @@ private struct ReelCard: View {
     let knewLabel: String
     let forgotLabel: String
     let removeLabel: String
-    let removeMessage: String
     let cancelLabel: String
     /// Sur la première carte seulement : le geste s'apprend une fois.
     let swipeHint: String?
@@ -739,7 +738,7 @@ private struct ReelCard: View {
                 Speaker.shared.say(card.word, in: card.language, asked: true)
             }
             ReelButton(image: "book", label: openLabel, tint: ink, ink: ink, action: open)
-            // Un mot sans intérêt sort du reel pour de bon, après confirmation.
+            // Un mot sans intérêt sort du reel, après confirmation.
             if let title = card.removeTitle {
                 ReelButton(image: "trash", label: removeLabel, tint: ink, ink: ink) { confirmsRemoval = true }
                     .accessibilityIdentifier("reel.remove")
@@ -747,8 +746,6 @@ private struct ReelCard: View {
                         Button(removeLabel, role: .destructive, action: remove)
                             .accessibilityIdentifier("reel.remove.confirm")
                         Button(cancelLabel, role: .cancel) {}
-                    } message: {
-                        Text(removeMessage)
                     }
             }
         }
