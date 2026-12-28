@@ -96,6 +96,29 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.buttons.containing(.staticText, identifier: "venir").firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// Le doigt posé sur le titre, hors des sens, tourne la page ; sur la
+    /// première, il ramène à la recherche, clavier levé.
+    func testSwipingFromAnywhereTurnsThePagesThenGoesBack() throws {
+        let app = launch("-fixture", "returning", "-open", "aller")
+        let word = app.staticTexts["aller"].firstMatch
+        XCTAssertTrue(word.waitForExistence(timeout: 15))
+        let tabs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'entry.tab.'"))
+        try XCTSkipIf(tabs.count < 2, "un seul onglet")
+        func drag(_ dx: CGFloat) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: word.frame.midY))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: dx, dy: 0)))
+        }
+        drag(-170)
+        XCTAssertTrue(tabs.element(boundBy: 1).isSelected, "la deuxième page")
+        drag(170)
+        XCTAssertTrue(tabs.element(boundBy: 0).isSelected, "la première page")
+        if #available(iOS 26.0, *) {
+            drag(190)
+            XCTAssertTrue(app.textFields["search.field"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "le clavier est levé")
+        }
+    }
+
     /// Champ vide : le chevron baisse le clavier. Un mot tapé : glisser le
     /// champ vers le bas le baisse aussi, et garde le mot.
     func testTheFieldItselfLowersTheKeyboard() {

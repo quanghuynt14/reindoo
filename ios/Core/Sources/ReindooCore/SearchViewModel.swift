@@ -9,7 +9,7 @@ public final class SearchViewModel: Introspectable {
     public struct State: Codable, Equatable, Sendable {
         public var query = ""
         /// Le champ a le curseur, le clavier est levé. Revenir d'une entrée le
-        /// rend vide, clavier baissé : il se lève quand on touche le champ.
+        /// rend vide et prêt : on tape le mot suivant tout de suite.
         public var isFieldActive = false
         /// La seule langue cochée pour chercher ; nil : plusieurs. On ne
         /// choisit pas avant de taper : le mot dit sa langue.
@@ -186,7 +186,7 @@ public final class SearchViewModel: Introspectable {
             state.query = ""
         case .returned:
             state.query = ""
-            state.isFieldActive = false
+            state.isFieldActive = true
             greet()
         case .setFieldActive(let active):
             // Rien d'autre ne change : relire la base ici faisait attendre le

@@ -1,5 +1,6 @@
 import ReindooCore
 import SwiftUI
+import UIKit
 
 struct EntryView: View {
     let model: EntryViewModel
@@ -22,6 +23,7 @@ struct EntryView: View {
             .padding(.vertical, Theme.gap)
         }
         .background(Color(.systemGroupedBackground))
+        .gesture(PagePan(canMove: canMove, began: dragBegan, changed: dragged, ended: released))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Le cerveau, à côté du cœur : seulement pour un mot qui a une histoire.
@@ -64,6 +66,50 @@ struct EntryView: View {
         }
     }
 
+    // MARK: Glisser
+
+    private var tabIndex: Int { model.state.pages.firstIndex { $0.language == model.state.tab } ?? 0 }
+
+    private func canMove(_ step: Int) -> Bool { model.state.pages.indices.contains(tabIndex + step) }
+
+    private func dragBegan() {
+        pager.isMoving = true
+        pager.start = tabIndex
+    }
+
+    private func dragged(_ x: CGFloat) {
+        guard pager.width > 0 else { return }
+        let last = CGFloat(max(model.state.pages.count - 1, 0))
+        pager.position = min(max(CGFloat(pager.start) - x / pager.width, 0), last)
+    }
+
+    /// Un geste vif suffit ; un geste lent doit passer la moitié. Une page à la fois.
+    private func released(_ velocity: CGFloat?) {
+        let pages = model.state.pages
+        var target = tabIndex
+        if let velocity {
+            let at = pager.position
+            let aim = velocity < -300 ? at.rounded(.down) + 1 : velocity > 300 ? at.rounded(.up) - 1 : at.rounded()
+            target = min(max(Int(aim), pager.start - 1), pager.start + 1)
+        }
+        target = min(max(target, 0), max(pages.count - 1, 0))
+        withAnimation(.snappy) { pager.position = CGFloat(target) }
+        if pages.indices.contains(target), pages[target].language != model.state.tab {
+            model.send(.showTab(pages[target].language))
+        }
+        // Le bouton sous le doigt reçoit son toucher au même instant.
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            pager.isMoving = false
+        }
+    }
+
+    /// Un glissement parti d'un bouton ne l'enfonce pas.
+    private func tap(_ action: EntryViewModel.Action) {
+        guard !pager.isMoving else { return }
+        model.send(action)
+    }
+
     // MARK: Trouvé
 
     @ViewBuilder
@@ -103,56 +149,36 @@ struct EntryView: View {
                     .foregroundStyle(.secondary)
             }
             LanguageTabs(pages: state.pages, selected: state.tab, pager: pager) { language in
-                withAnimation(.snappy) { model.send(.showTab(language)) }
+                model.send(.showTab(language))
             }
             .padding(.top, 8)
         }
         .padding(.horizontal, Theme.margin)
 
-        // Les pages glissent sous le doigt, comme les onglets le disent.
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(state.pages) { page in
-                    VStack(alignment: .leading, spacing: 14) { meanings(page, state) }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Theme.margin)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pager.heights[page.language] = $0 }
-                        .containerRelativeFrame(.horizontal)
-                        .modifier(PageHeight(pager: pager, languages: state.pages.map(\.language)))
-                        // L'autre page est hors de l'écran : VoiceOver ne la lit pas.
-                        .accessibilityHidden(page.language != state.tab)
-                }
+        // Les pages glissent sous le doigt, où qu'il se pose sur l'écran.
+        PageStrip(pager: pager) {
+            ForEach(state.pages) { page in
+                VStack(alignment: .leading, spacing: 14) { meanings(page, state) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Theme.margin)
+                    // L'autre page est hors de l'écran : VoiceOver ne la lit pas.
+                    .accessibilityHidden(page.language != state.tab)
             }
-            .scrollTargetLayout()
         }
-        .scrollTargetBehavior(.paging)
-        .scrollIndicators(.hidden)
-        .scrollDisabled(state.pages.count < 2)
-        .scrollPosition(id: Binding(
-            get: { model.state.tab },
-            set: { if let language = $0 { model.send(.showTab(language)) } }
-        ))
-        .onScrollGeometryChange(for: CGFloat.self) { scroll in
-            scroll.containerSize.width > 0 ? scroll.contentOffset.x / scroll.containerSize.width : 0
-        } action: { old, new in
-            // Sous le doigt, on suit ; un saut d'une page à l'autre s'anime.
-            if abs(new - old) > 0.5 {
-                withAnimation(.snappy) { pager.position = new }
-            } else {
-                pager.position = new
-            }
+        .onChange(of: state.pages.firstIndex { $0.language == state.tab } ?? 0, initial: true) { old, new in
+            guard pager.position != CGFloat(new) else { return }
+            withAnimation(old == new ? nil : .snappy) { pager.position = CGFloat(new) }
         }
         .sensoryFeedback(.selection, trigger: state.tab)
 
         // Ce qui ne dépend pas de la langue où on lit.
         VStack(alignment: .leading, spacing: 14) {
             if let conjugation = state.conjugation {
-                ConjugationCard(conjugation: conjugation) { model.send(.toggleConjugation) }
+                ConjugationCard(conjugation: conjugation) { tap(.toggleConjugation) }
             }
 
             if !state.derived.isEmpty {
-                WordChips(title: state.derivedTitle, words: state.derived) { model.send(.open($0)) }
+                WordChips(title: state.derivedTitle, words: state.derived) { tap(.open($0)) }
             }
 
             if let wiki = state.wiki, let url = URL(string: wiki) {
@@ -190,14 +216,14 @@ struct EntryView: View {
                         .accessibilityIdentifier("entry.readings")
                 }
                 if !state.alsoFrom.isEmpty {
-                    WordChips(title: state.alsoFromTitle, words: state.alsoFrom) { model.send(.open($0)) }
+                    WordChips(title: state.alsoFromTitle, words: state.alsoFrom) { tap(.open($0)) }
                 }
             }
         }
 
         // Le même mot dans une autre langue : une ligne, au-dessus des sens.
         ForEach(state.elsewhere, id: \.language) { other in
-            Button { model.send(.openElsewhere(other.language)) } label: {
+            Button { tap(.openElsewhere(other.language)) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(other.title)
                         .foregroundStyle(.secondary)
@@ -231,11 +257,11 @@ struct EntryView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(group.shown.enumerated()), id: \.element) { offset, index in
                         if offset > 0 { Divider().padding(.vertical, 14) }
-                        SenseRow(sense: page.senses[index], numbered: page.senses.count > 1) { model.send(.open($0)) }
+                        SenseRow(sense: page.senses[index], numbered: page.senses.count > 1) { tap(.open($0)) }
                     }
                     if let more = group.moreLabel {
                         Divider().padding(.vertical, 12)
-                        Button { model.send(.showAllSenses(group.id)) } label: {
+                        Button { tap(.showAllSenses(group.id)) } label: {
                             Label(more, systemImage: "chevron.down")
                                 .font(.subheadline.weight(.semibold))
                         }
@@ -251,12 +277,12 @@ struct EntryView: View {
         // Le sens d'abord, la grammaire ensuite. « went » ne dit que « quá khứ
         // của go » : le mot de base vient avec son sens, et se touche pour s'ouvrir.
         if !page.roots.isEmpty {
-            RootsCard(title: state.rootsTitle, roots: page.roots) { model.send(.open($0)) }
+            RootsCard(title: state.rootsTitle, roots: page.roots) { tap(.open($0)) }
                 .accessibilityIdentifier("entry.roots")
         }
         // « suis » ouvert sur « être » : suivre aussi, avec ses lectures.
         if !page.alsoForms.isEmpty {
-            RootsCard(title: state.alsoFormsTitle, roots: page.alsoForms) { model.send(.open($0)) }
+            RootsCard(title: state.alsoFormsTitle, roots: page.alsoForms) { tap(.open($0)) }
                 .accessibilityIdentifier("entry.alsoForms")
         }
     }
@@ -281,13 +307,13 @@ struct EntryView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
-                WordRow(word: other.word, detail: other.translated) { model.send(.openElsewhere(other.language)) }
+                WordRow(word: other.word, detail: other.translated) { tap(.openElsewhere(other.language)) }
             }
         }
 
         VStack(spacing: 0) {
             ForEach(state.suggestions, id: \.self) { word in
-                WordRow(word: word) { model.send(.open(word)) }
+                WordRow(word: word) { tap(.open(word)) }
                 Divider()
             }
         }
@@ -295,33 +321,135 @@ struct EntryView: View {
 }
 
 /// Le glissement entre les pages, image par image. À part de la vue : seuls
-/// les onglets et la hauteur se redessinent sous le doigt, pas les sens.
+/// les onglets et la bande se redessinent sous le doigt, pas les sens.
 @MainActor
 @Observable
 private final class Pager {
     /// 0 : la première page ; 0,5 : à mi-chemin de la deuxième.
     var position: CGFloat = 0
-    var heights: [Language: CGFloat] = [:]
+    @ObservationIgnored var width: CGFloat = 0
+    /// Le doigt glisse, ou vient de se lever.
+    @ObservationIgnored var isMoving = false
+    /// La page d'où le doigt est parti.
+    @ObservationIgnored var start = 0
+}
 
-    /// Entre deux pages, une hauteur entre les deux : rien ne saute.
-    func height(_ languages: [Language]) -> CGFloat? {
-        guard !languages.isEmpty else { return nil }
-        let at = min(max(position, 0), CGFloat(languages.count - 1))
-        let left = Int(at)
-        let right = min(left + 1, languages.count - 1)
-        guard let from = heights[languages[left]], let to = heights[languages[right]] else { return nil }
-        return from + (to - from) * (at - CGFloat(left))
+private struct PageStrip<Pages: View>: View {
+    let pager: Pager
+    @ViewBuilder let pages: Pages
+
+    var body: some View {
+        StripLayout(position: pager.position) { pages }
+            .clipped()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pager.width = $0 }
     }
 }
 
-private struct PageHeight: ViewModifier {
-    let pager: Pager
-    let languages: [Language]
+/// Les pages côte à côte, chacune large comme l'écran. Entre deux pages, une
+/// hauteur entre les deux : rien ne saute.
+private struct StripLayout: Layout {
+    var position: CGFloat
 
-    func body(content: Content) -> some View {
-        content
-            .frame(height: pager.height(languages), alignment: .top)
-            .clipped()
+    var animatableData: CGFloat {
+        get { position }
+        set { position = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        guard !subviews.isEmpty else { return CGSize(width: width, height: 0) }
+        let at = min(max(position, 0), CGFloat(subviews.count - 1))
+        let left = Int(at)
+        let right = min(left + 1, subviews.count - 1)
+        let page = ProposedViewSize(width: width, height: nil)
+        let from = subviews[left].sizeThatFits(page).height
+        let to = subviews[right].sizeThatFits(page).height
+        return CGSize(width: width, height: from + (to - from) * (at - CGFloat(left)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (index, page) in subviews.enumerated() {
+            page.place(
+                at: CGPoint(x: bounds.minX + (CGFloat(index) - position) * bounds.width, y: bounds.minY),
+                anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: nil)
+            )
+        }
+    }
+}
+
+/// Le doigt de côté, partout sur l'écran. Il ne prend la main que s'il y a une
+/// page de ce côté : sur la première, glisser vers la droite reste le retour
+/// du système.
+private struct PagePan: UIGestureRecognizerRepresentable {
+    /// +1 : la page suivante ; -1 : la précédente.
+    let canMove: (Int) -> Bool
+    let began: () -> Void
+    let changed: (CGFloat) -> Void
+    /// La vitesse, en points par seconde ; nil : le geste est interrompu.
+    let ended: (CGFloat?) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var canMove: (Int) -> Bool
+        init(canMove: @escaping (Int) -> Bool) { self.canMove = canMove }
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: nil)
+            return abs(velocity.x) > abs(velocity.y) && canMove(velocity.x < 0 ? 1 : -1)
+        }
+
+        /// Avec les boutons, oui ; avec un autre glissement, un seul gagne.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            !(other is UIPanGestureRecognizer || isReturn(other, from: recognizer))
+        }
+
+        /// Le retour du système attend : une page à gauche passe avant lui.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            (other is UIPanGestureRecognizer && !(other.view is UIScrollView)) || isReturn(other, from: recognizer)
+        }
+
+        /// Le retour d'iOS 26, qui part de tout l'écran. Rien ne dit que c'est
+        /// un `UIPanGestureRecognizer` : on le reconnaît à son contrôleur.
+        private func isReturn(_ other: UIGestureRecognizer, from recognizer: UIGestureRecognizer) -> Bool {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                var responder: UIResponder? = recognizer.view
+                while let current = responder {
+                    if let navigation = current as? UINavigationController {
+                        return navigation.interactiveContentPopGestureRecognizer === other
+                    }
+                    responder = current.next
+                }
+            }
+            #endif
+            return false
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(canMove: canMove) }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.canMove = canMove
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        switch pan.state {
+        case .began:
+            // La page part de là où elle est, sans rattraper les premiers points.
+            pan.setTranslation(.zero, in: nil)
+            began()
+        case .changed: changed(pan.translation(in: nil).x)
+        case .ended: ended(pan.velocity(in: nil).x)
+        case .cancelled, .failed: ended(nil)
+        default: break
+        }
     }
 }
 

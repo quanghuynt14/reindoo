@@ -108,7 +108,7 @@ public final class AppModel: Introspectable {
             stacks[state.tab]?.removeLast(surplus)
         }
         // Revenu d'une entrée à la page de recherche : elle se vide, sans
-        // toucher la croix du champ, et le clavier reste baissé.
+        // toucher la croix du champ, et le clavier se lève pour le mot suivant.
         if state.tab == .search, tab == .search, depth > 0, stack.isEmpty { search.send(.returned) }
         refresh()
     }

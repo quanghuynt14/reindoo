@@ -199,7 +199,8 @@ secrets ; la fiche `com.reindoo.han` doit exister dans App Store Connect.
 - Le livre d'une carte ouvre l'entrée en feuille, par-dessus le reel : un glissement vers le bas la
   referme sur la même carte. La corbeille retire un mot sans intérêt, après confirmation : il quitte
   le reel, l'historique le garde. Le chercher à nouveau le rend.
-- Revenir d'une entrée à la page de recherche vide le champ et y met le curseur.
+- Revenir d'une entrée à la page de recherche vide le champ, y met le curseur et lève le clavier.
+- Dans une entrée, glisser de côté change d'onglet, où que le doigt se pose. Sur le premier onglet, glisser vers la droite revient en arrière (iOS 26 : de partout ; avant : du bord gauche).
 - Clavier levé et champ vide, un chevron à droite du champ le baisse. Glisser le champ vers le bas aussi, même avec un mot tapé.
 - Une forme qui a sa propre entrée (« went ») montre son mot de base et son sens (`Lexicon.roots`),
   dans l'entrée et sur la carte. Ni en vietnamien ni en chinois : leurs formes sont des graphies.

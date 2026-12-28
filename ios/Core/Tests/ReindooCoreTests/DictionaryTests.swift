@@ -25,7 +25,7 @@ import Testing
         #expect(try app.state("word") == "allumer")
     }
 
-    @Test func comingBackFromAnEntryEmptiesTheFieldAndLeavesTheKeyboardDown() throws {
+    @Test func comingBackFromAnEntryEmptiesTheFieldAndRaisesTheKeyboard() throws {
         let app = try Harness()
         try app.do("setQuery", #"{"text":"all"}"#)
         try app.do("setFieldActive", #"{"active":true}"#)
@@ -34,7 +34,7 @@ import Testing
         try app.do("back")
         #expect(try app.screen == "search")
         #expect(try app.state("query") == "", "l'ancien mot part, sans toucher la croix")
-        #expect(try app.state("isFieldActive") == false, "le clavier ne remonte pas tout seul")
+        #expect(try app.state("isFieldActive") == true, "on tape le mot suivant tout de suite")
         #expect(try app.words("recents") == ["aller"], "le mot vu est dans les récents")
 
         // Deux entrées plus loin, le retour par glissement fait de même.
@@ -44,7 +44,7 @@ import Testing
         #expect(try app.screen == "entry", "un pas en arrière : encore une entrée")
         try app.do("back")
         #expect(try app.state("query") == "")
-        #expect(try app.state("isFieldActive") == false)
+        #expect(try app.state("isFieldActive") == true)
     }
 
     @Test func theRowsFollowTheChosenMeaningsWhileTyping() throws {

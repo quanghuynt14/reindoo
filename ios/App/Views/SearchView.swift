@@ -64,8 +64,8 @@ struct SearchView: View {
                 clear: { model.send(.clear) }, submit: { model.send(.submit) }
             )
         }
-        // Un mot s'ouvre, le clavier descend : Core le dit, le champ suit ;
-        // sous le doigt, c'est Core qui l'apprend.
+        // Un mot s'ouvre, le clavier descend ; on revient, il se lève : Core le
+        // dit, le champ suit ; sous le doigt, c'est Core qui l'apprend.
         .onChange(of: state.isFieldActive, initial: true) { _, active in
             if isTyping != active { isTyping = active }
         }
@@ -93,6 +93,9 @@ struct SearchView: View {
         }
         .onAppear {
             model.send(.appear)
+            // Demandé pendant que l'entrée couvrait encore la page, le curseur
+            // a pu se perdre.
+            if model.state.isFieldActive { isTyping = true }
             #if DEBUG
             // `-settings` : le panneau ouvert, pour la capture.
             if ProcessInfo.processInfo.arguments.contains("-settings") { showsSettings = true }
