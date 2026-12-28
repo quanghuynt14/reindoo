@@ -96,6 +96,28 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.buttons.containing(.staticText, identifier: "venir").firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// Champ vide : le chevron baisse le clavier. Un mot tapé : glisser le
+    /// champ vers le bas le baisse aussi, et garde le mot.
+    func testTheFieldItselfLowersTheKeyboard() {
+        let app = launch("-fixture", "sample")
+        let field = app.textFields["search.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        field.tap()
+        let hide = app.buttons["search.hideKeyboard"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 5))
+        hide.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "le clavier est descendu")
+        XCTAssertFalse(hide.exists, "clavier baissé, plus de chevron")
+
+        field.tap()
+        field.typeText("allu")
+        XCTAssertFalse(hide.exists, "un mot tapé, c'est la croix")
+        let start = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 90)))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "le clavier est descendu")
+        XCTAssertEqual(field.value as? String, "allu", "le mot reste")
+    }
+
     /// Le champ est en bas ; toucher ailleurs baisse le clavier et le laisse.
     func testTappingOutsideTheFieldLowersTheKeyboard() {
         let app = launch("-fixture", "sample")

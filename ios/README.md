@@ -198,8 +198,9 @@ secrets ; la fiche `com.reindoo.han` doit exister dans App Store Connect.
   l'appareil : le serveur ne les connaît pas encore.
 - Le livre d'une carte ouvre l'entrée en feuille, par-dessus le reel : un glissement vers le bas la
   referme sur la même carte. La corbeille retire un mot sans intérêt, après confirmation : il quitte
-  l'historique et le reel. Le chercher à nouveau le rend.
+  le reel, l'historique le garde. Le chercher à nouveau le rend.
 - Revenir d'une entrée à la page de recherche vide le champ et y met le curseur.
+- Clavier levé et champ vide, un chevron à droite du champ le baisse. Glisser le champ vers le bas aussi, même avec un mot tapé.
 - Une forme qui a sa propre entrée (« went ») montre son mot de base et son sens (`Lexicon.roots`),
   dans l'entrée et sur la carte. Ni en vietnamien ni en chinois : leurs formes sont des graphies.
 - Chaque écriture locale pose son changement dans la file, dans la même transaction.

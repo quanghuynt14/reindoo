@@ -32,6 +32,7 @@ public final class SearchViewModel: Introspectable {
         public var prompt = ""
         /// La croix du champ.
         public var clearLabel = ""
+        public var hideKeyboardLabel = ""
         /// Ce que l'utilisateur peut compléter. Vide quand le champ l'est.
         public var completions: [Row] = []
         /// Les derniers mots vus, douze au plus. Montrés quand le champ est vide.
@@ -148,6 +149,7 @@ public final class SearchViewModel: Introspectable {
         self.edition = edition
         self.open = open
         state.clearLabel = copy.clearField
+        state.hideKeyboardLabel = copy.hideKeyboard
         state.listenLabel = copy.listen
         state.settingsTitle = copy.dictionarySettings
         state.searchInTitle = copy.searchIn

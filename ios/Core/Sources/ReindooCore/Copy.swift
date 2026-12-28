@@ -99,6 +99,7 @@ public struct Copy: Equatable, Sendable {
     }
 
     public var clearField: String { pick("Clear", "Effacer", "Xoá") }
+    public var hideKeyboard: String { pick("Hide keyboard", "Baisser le clavier", "Ẩn bàn phím") }
 
     // MARK: Une entrée
 

@@ -59,7 +59,8 @@ struct SearchView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SearchBar(
                 text: Binding(get: { state.query }, set: { model.send(.setQuery($0)) }),
-                prompt: state.prompt, clearLabel: state.clearLabel, isTyping: $isTyping,
+                prompt: state.prompt, clearLabel: state.clearLabel,
+                hideKeyboardLabel: state.hideKeyboardLabel, isTyping: $isTyping,
                 clear: { model.send(.clear) }, submit: { model.send(.submit) }
             )
         }
@@ -198,6 +199,7 @@ private struct SearchBar: View {
     @Binding var text: String
     let prompt: String
     let clearLabel: String
+    let hideKeyboardLabel: String
     var isTyping: FocusState<Bool>.Binding
     let clear: () -> Void
     let submit: () -> Void
@@ -228,12 +230,34 @@ private struct SearchBar: View {
                 .accessibilityLabel(clearLabel)
                 .accessibilityIdentifier("search.clear")
                 .padding(.trailing, -12)
+            } else if isTyping.wrappedValue {
+                // Champ vide, clavier levé : la place de la croix sert à le baisser.
+                // Sur une liste pleine, toucher ailleurs ouvrirait un mot.
+                Button { isTyping.wrappedValue = false } label: {
+                    Image(systemName: "chevron.down")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(hideKeyboardLabel)
+                .accessibilityIdentifier("search.hideKeyboard")
+                .padding(.trailing, -12)
             }
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 50)
         .contentShape(.capsule)
         .onTapGesture { isTyping.wrappedValue = true }
+        // Glisser le champ vers le bas baisse le clavier, même un mot à moitié
+        // tapé. Mesuré à l'écran : le champ descend avec le clavier.
+        .simultaneousGesture(DragGesture(minimumDistance: 16, coordinateSpace: .global).onChanged { drag in
+            let down = drag.translation.height
+            if isTyping.wrappedValue, down > 24, down > abs(drag.translation.width) * 1.5 {
+                isTyping.wrappedValue = false
+            }
+        })
         .modifier(FloatingPill())
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
