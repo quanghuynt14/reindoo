@@ -69,6 +69,22 @@ import Testing
         #expect(try app.state("query") == "ven")
     }
 
+    @Test func theKeyboardRisesBeforeTheReturnIsOver() throws {
+        let app = try Harness()
+        let search = app.session.app.search!
+        try app.do("returning")
+        #expect(try app.state("isFieldActive") == false, "sans mot ouvert, rien ne revient")
+        try app.do("open", #"{"word":"aller"}"#)
+        search.send(.covered)
+        search.send(.returning)
+        #expect(search.state.isFieldActive)
+        try app.do("back")
+        #expect(try app.state("isFieldActive") == true)
+        try app.do("setFieldActive", #"{"active":false}"#)
+        try app.do("returning")
+        #expect(try app.state("isFieldActive") == false, "le retour est fini")
+    }
+
     @Test func theRowsFollowTheChosenMeaningsWhileTyping() throws {
         let app = try Harness()
         try app.do("setQuery", #"{"text":"all"}"#)
@@ -989,7 +1005,7 @@ import Testing
 @Suite struct Protocol {
     @Test func unknownActionsAreRefusedAndTheAvailableOnesListed() throws {
         let app = try Harness()
-        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "covered", "returned", "setFieldActive", "explain", "closeExplanation", "openPoint", "selectTab", "back"])) {
+        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "covered", "returning", "returned", "setFieldActive", "explain", "closeExplanation", "openPoint", "selectTab", "back"])) {
             try app.do("toggleStar")
         }
         #expect(throws: IntrospectionError.badInput(action: "setQuery", expected: "{text}")) {

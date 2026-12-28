@@ -6,8 +6,12 @@ struct SearchView: View {
     let model: SearchViewModel
     @State private var showsSettings = false
     @FocusState private var isTyping: Bool
-    /// La page est posée : plus aucune transition ne la fait bouger.
-    @State private var isSettled = false
+    /// La page est là, ou elle revient pour de bon : le doigt l'a lâchée.
+    @State private var isBack = false
+    /// Le haut du clavier à l'écran ; nil : il est baissé.
+    @State private var keyboardTop: CGFloat?
+    /// Le bas de la page, au-dessus de la barre d'onglets.
+    @State private var pageBottom: CGFloat = 0
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -66,21 +70,30 @@ struct SearchView: View {
                 hideKeyboardLabel: state.hideKeyboardLabel, isTyping: $isTyping,
                 clear: { model.send(.clear) }, submit: { model.send(.submit) }
             )
+            .padding(.bottom, keyboardTop.map { max(0, pageBottom - $0) } ?? 0)
         }
         // Un mot s'ouvre, le clavier descend ; on revient, il se lève : Core le
         // dit, le champ suit ; sous le doigt, c'est Core qui l'apprend.
         .onChange(of: state.isFieldActive, initial: true) { _, active in
             if active { raiseKeyboard() } else if isTyping { isTyping = false }
         }
-        // Le clavier levé pendant le retour saccadait la transition, et le
-        // champ restait derrière lui : on attend que la page soit posée.
         .background {
-            SettledProbe { settled in
-                isSettled = settled
-                if settled { raiseKeyboard() }
+            ReturnProbe { back in
+                isBack = back
+                guard back else { return }
+                model.send(.returning)
+                raiseKeyboard()
             }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { pageBottom = $0 }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+        }
+        // Le clavier se lève pendant que la page revient, et SwiftUI, alors, ne
+        // monte pas le champ : on le monte nous-mêmes, toujours.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { follow($0) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(Self.keyboardMove) { keyboardTop = nil }
         }
         .onDisappear { model.send(.covered) }
         .onChange(of: isTyping) { _, typing in
@@ -113,22 +126,44 @@ struct SearchView: View {
         }
     }
 
-    /// Au tour de boucle suivant : la transition a rendu la main.
+    /// Le mouvement du clavier d'iOS.
+    private static let keyboardMove = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
+
+    private func follow(_ note: Notification) {
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        withAnimation(Self.keyboardMove) { keyboardTop = frame.minY }
+    }
+
+    /// Au tour de boucle suivant : la transition est lancée.
     private func raiseKeyboard() {
-        guard isSettled, !isTyping else { return }
+        guard isBack, !isTyping else { return }
         Task { @MainActor in
-            if isSettled, model.state.isFieldActive { isTyping = true }
+            if isBack, model.state.isFieldActive { isTyping = true }
         }
     }
 }
 
-/// Dit quand la page est vraiment à l'écran. `onAppear` part au début du
-/// retour ; `viewDidAppear`, quand il est fini, et jamais s'il est abandonné.
-private struct SettledProbe: UIViewControllerRepresentable {
+/// Dit que la page revient, dès que c'est sûr : au début du retour avec le
+/// bouton ; quand le doigt lâche, avec le geste, et jamais s'il renonce.
+private struct ReturnProbe: UIViewControllerRepresentable {
     let changed: (Bool) -> Void
 
     final class Probe: UIViewController {
         var changed: ((Bool) -> Void)?
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            // Sans transition, `viewDidAppear` suit aussitôt.
+            guard let transition = transitionCoordinator else { return }
+            if transition.isInteractive {
+                transition.notifyWhenInteractionChanges { [weak self] context in
+                    if !context.isInteractive, !context.isCancelled { self?.changed?(true) }
+                }
+            } else {
+                // Pas pendant que SwiftUI met la page en place.
+                Task { [weak self] in self?.changed?(true) }
+            }
+        }
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)

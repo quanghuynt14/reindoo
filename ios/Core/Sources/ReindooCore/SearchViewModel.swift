@@ -109,6 +109,9 @@ public final class SearchViewModel: Introspectable {
         /// La page n'est plus à l'écran. Si une entrée la couvre, l'ancien mot
         /// part maintenant : revenir n'a plus rien à refaire.
         case covered
+        /// La page revient de sous l'entrée, et c'est sûr : le clavier part
+        /// avec elle.
+        case returning
         /// Revenu d'une entrée sur la page de recherche : l'ancien mot part.
         case returned
         /// Le champ a pris ou perdu le curseur, sous le doigt.
@@ -197,6 +200,12 @@ public final class SearchViewModel: Introspectable {
             isReset = true
             state.query = ""
             greet()
+        case .returning:
+            // Le doigt a lâché la page : la pile ne le dira qu'une fois le
+            // retour fini, et le clavier n'attend pas.
+            guard isAway, isReset else { return }
+            state.isFieldActive = true
+            return
         case .returned:
             if !isReset {
                 state.query = ""
@@ -354,7 +363,7 @@ public final class SearchViewModel: Introspectable {
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
     public var nodeActions: [(name: String, input: String)] {
-        [("appear", ""), ("setQuery", "{text}"), ("toggleSearch", "{name: \(names)}"), ("moveSearch", "{from, to}"), ("toggleMeaning", "{name: \(meaningNames)}"), ("moveMeaning", "{from, to}"), ("setLanguage", "{name: all|\(names)}"), ("showLanguages", "{name: both|\(meaningNames)}"), ("submit", ""), ("open", "{word, language?}"), ("clear", ""), ("covered", ""), ("returned", ""), ("setFieldActive", "{active}"), ("explain", ""), ("closeExplanation", ""), ("openPoint", "{id}")]
+        [("appear", ""), ("setQuery", "{text}"), ("toggleSearch", "{name: \(names)}"), ("moveSearch", "{from, to}"), ("toggleMeaning", "{name: \(meaningNames)}"), ("moveMeaning", "{from, to}"), ("setLanguage", "{name: all|\(names)}"), ("showLanguages", "{name: both|\(meaningNames)}"), ("submit", ""), ("open", "{word, language?}"), ("clear", ""), ("covered", ""), ("returning", ""), ("returned", ""), ("setFieldActive", "{active}"), ("explain", ""), ("closeExplanation", ""), ("openPoint", "{id}")]
     }
 
     private var names: String { languages.map(\.rawValue).joined(separator: "|") }
@@ -395,6 +404,7 @@ public final class SearchViewModel: Introspectable {
             send(.open(word, Self.language(in: input)))
         case "clear": send(.clear)
         case "covered": send(.covered)
+        case "returning": send(.returning)
         case "returned": send(.returned)
         case "setFieldActive":
             send(.setFieldActive(try Input.decode(Active.self, input, action: action, expected: "{active}").active))
