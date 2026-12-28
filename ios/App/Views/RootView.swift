@@ -53,7 +53,7 @@ struct RootView: View {
             set: { app.send(.popTo($0.count)) }
         )) {
             root()
-                .navigationDestination(for: EntryViewModel.self) { EntryView(model: $0) }
+                .navigationDestination(for: EntryViewModel.self) { EntryView(model: $0) { app.send(.back) } }
         }
     }
 }

@@ -112,11 +112,9 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(tabs.element(boundBy: 1).isSelected, "la deuxième page")
         drag(170)
         XCTAssertTrue(tabs.element(boundBy: 0).isSelected, "la première page")
-        if #available(iOS 26.0, *) {
-            drag(190)
-            XCTAssertTrue(app.textFields["search.field"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "le clavier est levé")
-        }
+        drag(190)
+        XCTAssertTrue(app.textFields["search.field"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "le clavier est levé")
     }
 
     /// Champ vide : le chevron baisse le clavier. Un mot tapé : glisser le

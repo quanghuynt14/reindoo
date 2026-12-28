@@ -4,6 +4,8 @@ import UIKit
 
 struct EntryView: View {
     let model: EntryViewModel
+    /// Revenir à la page d'avant ; nil dans une feuille, qui se ferme vers le bas.
+    var back: (() -> Void)?
     @State private var notice: String?
     /// Où en est le glissement entre les pages.
     @State private var pager = Pager()
@@ -23,7 +25,7 @@ struct EntryView: View {
             .padding(.vertical, Theme.gap)
         }
         .background(Color(.systemGroupedBackground))
-        .gesture(PagePan(canMove: canMove, began: dragBegan, changed: dragged, ended: released))
+        .gesture(PagePan(canMove: canMove, hasPrevious: { tabIndex > 0 }, began: dragBegan, changed: dragged, ended: released))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Le cerveau, à côté du cœur : seulement pour un mot qui a une histoire.
@@ -70,14 +72,25 @@ struct EntryView: View {
 
     private var tabIndex: Int { model.state.pages.firstIndex { $0.language == model.state.tab } ?? 0 }
 
-    private func canMove(_ step: Int) -> Bool { model.state.pages.indices.contains(tabIndex + step) }
+    private func canMove(_ step: Int) -> Bool {
+        model.state.pages.indices.contains(tabIndex + step) || (step < 0 && returnsByHand)
+    }
+
+    /// iOS 26 revient de partout, et la page suit le doigt. Avant lui, le
+    /// système ne part que du bord : la vue revient elle-même, doigt levé.
+    private var returnsByHand: Bool {
+        if #available(iOS 26.0, *) { return false }
+        return back != nil && tabIndex == 0
+    }
 
     private func dragBegan() {
         pager.isMoving = true
         pager.start = tabIndex
+        pager.travel = 0
     }
 
     private func dragged(_ x: CGFloat) {
+        pager.travel = x
         guard pager.width > 0 else { return }
         let last = CGFloat(max(model.state.pages.count - 1, 0))
         pager.position = min(max(CGFloat(pager.start) - x / pager.width, 0), last)
@@ -94,6 +107,11 @@ struct EntryView: View {
         }
         target = min(max(target, 0), max(pages.count - 1, 0))
         withAnimation(.snappy) { pager.position = CGFloat(target) }
+        // Le doigt reparti vers la gauche a changé d'avis.
+        if let velocity, returnsByHand, target == 0, pager.travel > 0,
+           velocity > 300 || (velocity > -300 && pager.travel > pager.width / 3) {
+            back?()
+        }
         if pages.indices.contains(target), pages[target].language != model.state.tab {
             model.send(.showTab(pages[target].language))
         }
@@ -332,6 +350,8 @@ private final class Pager {
     @ObservationIgnored var isMoving = false
     /// La page d'où le doigt est parti.
     @ObservationIgnored var start = 0
+    /// Le chemin du doigt depuis, en points.
+    @ObservationIgnored var travel: CGFloat = 0
 }
 
 private struct PageStrip<Pages: View>: View {
@@ -378,11 +398,11 @@ private struct StripLayout: Layout {
 }
 
 /// Le doigt de côté, partout sur l'écran. Il ne prend la main que s'il y a une
-/// page de ce côté : sur la première, glisser vers la droite reste le retour
-/// du système.
+/// page de ce côté : sur la première, glisser vers la droite est le retour.
 private struct PagePan: UIGestureRecognizerRepresentable {
     /// +1 : la page suivante ; -1 : la précédente.
     let canMove: (Int) -> Bool
+    let hasPrevious: () -> Bool
     let began: () -> Void
     let changed: (CGFloat) -> Void
     /// La vitesse, en points par seconde ; nil : le geste est interrompu.
@@ -390,7 +410,11 @@ private struct PagePan: UIGestureRecognizerRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var canMove: (Int) -> Bool
-        init(canMove: @escaping (Int) -> Bool) { self.canMove = canMove }
+        var hasPrevious: () -> Bool
+        init(canMove: @escaping (Int) -> Bool, hasPrevious: @escaping () -> Bool) {
+            self.canMove = canMove
+            self.hasPrevious = hasPrevious
+        }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
@@ -404,8 +428,10 @@ private struct PagePan: UIGestureRecognizerRepresentable {
         }
 
         /// Le retour du système attend : une page à gauche passe avant lui.
+        /// Sur la première, le bord de l'écran lui reste.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-            (other is UIPanGestureRecognizer && !(other.view is UIScrollView)) || isReturn(other, from: recognizer)
+            if other is UIScreenEdgePanGestureRecognizer { return hasPrevious() }
+            return (other is UIPanGestureRecognizer && !(other.view is UIScrollView)) || isReturn(other, from: recognizer)
         }
 
         /// Le retour d'iOS 26, qui part de tout l'écran. Rien ne dit que c'est
@@ -426,7 +452,7 @@ private struct PagePan: UIGestureRecognizerRepresentable {
         }
     }
 
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(canMove: canMove) }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(canMove: canMove, hasPrevious: hasPrevious) }
 
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let pan = UIPanGestureRecognizer()
@@ -437,6 +463,7 @@ private struct PagePan: UIGestureRecognizerRepresentable {
 
     func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
         context.coordinator.canMove = canMove
+        context.coordinator.hasPrevious = hasPrevious
     }
 
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
