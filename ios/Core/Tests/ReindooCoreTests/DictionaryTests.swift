@@ -47,6 +47,28 @@ import Testing
         #expect(try app.state("isFieldActive") == true)
     }
 
+    /// La page se vide pendant que l'entrée la couvre ; cachée par un autre
+    /// onglet, elle garde le mot tapé.
+    @Test func thePageEmptiesUnderTheEntry() throws {
+        let app = try Harness()
+        let search = app.session.app.search!
+        try app.do("setQuery", #"{"text":"all"}"#)
+        try app.do("covered")
+        #expect(try app.state("query") == "all")
+        try app.do("open", #"{"word":"aller"}"#)
+        search.send(.covered)
+        #expect(search.state.query == "")
+        #expect(search.state.completions.isEmpty)
+        #expect(search.state.recents.map(\.word) == ["aller"])
+        #expect(search.state.isFieldActive == false, "pas de clavier sous l'entrée")
+        try app.do("back")
+        #expect(try app.state("isFieldActive") == true)
+        // Le mot suivant n'est pas effacé par le retour d'avant.
+        try app.do("setQuery", #"{"text":"ven"}"#)
+        try app.do("covered")
+        #expect(try app.state("query") == "ven")
+    }
+
     @Test func theRowsFollowTheChosenMeaningsWhileTyping() throws {
         let app = try Harness()
         try app.do("setQuery", #"{"text":"all"}"#)
@@ -967,7 +989,7 @@ import Testing
 @Suite struct Protocol {
     @Test func unknownActionsAreRefusedAndTheAvailableOnesListed() throws {
         let app = try Harness()
-        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "returned", "setFieldActive", "explain", "closeExplanation", "openPoint", "selectTab", "back"])) {
+        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "covered", "returned", "setFieldActive", "explain", "closeExplanation", "openPoint", "selectTab", "back"])) {
             try app.do("toggleStar")
         }
         #expect(throws: IntrospectionError.badInput(action: "setQuery", expected: "{text}")) {

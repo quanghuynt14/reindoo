@@ -1,10 +1,13 @@
 import ReindooCore
 import SwiftUI
+import UIKit
 
 struct SearchView: View {
     let model: SearchViewModel
     @State private var showsSettings = false
     @FocusState private var isTyping: Bool
+    /// La page est posée : plus aucune transition ne la fait bouger.
+    @State private var isSettled = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -67,8 +70,19 @@ struct SearchView: View {
         // Un mot s'ouvre, le clavier descend ; on revient, il se lève : Core le
         // dit, le champ suit ; sous le doigt, c'est Core qui l'apprend.
         .onChange(of: state.isFieldActive, initial: true) { _, active in
-            if isTyping != active { isTyping = active }
+            if active { raiseKeyboard() } else if isTyping { isTyping = false }
         }
+        // Le clavier levé pendant le retour saccadait la transition, et le
+        // champ restait derrière lui : on attend que la page soit posée.
+        .background {
+            SettledProbe { settled in
+                isSettled = settled
+                if settled { raiseKeyboard() }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .onDisappear { model.send(.covered) }
         .onChange(of: isTyping) { _, typing in
             if model.state.isFieldActive != typing { model.send(.setFieldActive(typing)) }
         }
@@ -92,16 +106,49 @@ struct SearchView: View {
             if phase == .active { model.send(.appear) }
         }
         .onAppear {
-            model.send(.appear)
-            // Demandé pendant que l'entrée couvrait encore la page, le curseur
-            // a pu se perdre.
-            if model.state.isFieldActive { isTyping = true }
             #if DEBUG
             // `-settings` : le panneau ouvert, pour la capture.
             if ProcessInfo.processInfo.arguments.contains("-settings") { showsSettings = true }
             #endif
         }
     }
+
+    /// Au tour de boucle suivant : la transition a rendu la main.
+    private func raiseKeyboard() {
+        guard isSettled, !isTyping else { return }
+        Task { @MainActor in
+            if isSettled, model.state.isFieldActive { isTyping = true }
+        }
+    }
+}
+
+/// Dit quand la page est vraiment à l'écran. `onAppear` part au début du
+/// retour ; `viewDidAppear`, quand il est fini, et jamais s'il est abandonné.
+private struct SettledProbe: UIViewControllerRepresentable {
+    let changed: (Bool) -> Void
+
+    final class Probe: UIViewController {
+        var changed: ((Bool) -> Void)?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            changed?(true)
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            changed?(false)
+        }
+    }
+
+    func makeUIViewController(context: Context) -> Probe {
+        let probe = Probe()
+        probe.view.backgroundColor = .clear
+        probe.changed = changed
+        return probe
+    }
+
+    func updateUIViewController(_ probe: Probe, context: Context) { probe.changed = changed }
 }
 
 /// La ligne d'accueil. Soulignée de bleu ciel, comme une tournure dans une

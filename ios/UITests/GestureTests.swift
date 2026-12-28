@@ -91,6 +91,7 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         // Revenu, on tape le mot suivant tout de suite : ni croix, ni champ à toucher.
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "le clavier est levé")
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY, "le champ est au-dessus du clavier")
         XCTAssertNotEqual(field.value as? String, "allu", "l'ancien mot est parti")
         field.typeText("ven")
         XCTAssertTrue(app.buttons.containing(.staticText, identifier: "venir").firstMatch.waitForExistence(timeout: 5))
