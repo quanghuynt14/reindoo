@@ -81,17 +81,16 @@ jobs:
           git clone -q https://github.com/quanghuynt14/dictionnaire.git work/dictionnaire
           git -C work/dictionnaire checkout -q "$DICTIONNAIRE_REF"
           curl -fsSL -o work/verbs.json "https://raw.githubusercontent.com/quanghuynt14/conjugaison/$CONJUGAISON_REF/data/verbs.json"
-          # fetch.py prend Lexique et Verbiste dans le dépôt voisin `conjugaison`.
+          # fetch.py prend Verbiste dans le dépôt voisin `conjugaison`.
           dir=work/conjugaison/data/sources
           mkdir -p "$dir"
-          curl -fsSL -o "$dir/Lexique383.tsv" http://www.lexique.org/databases/Lexique383/Lexique383.tsv
           curl -fsSL -o "$dir/verbs-fr.xml" https://raw.githubusercontent.com/bretttolbert/verbecc/8afdd68679b18e2fd58edf5324ca24ca68bfabdb/src/verbecc/data/xml/verbs/verbs-fr.xml
           curl -fsSL -o "$dir/conjugations-fr.xml" https://raw.githubusercontent.com/bretttolbert/verbecc/8afdd68679b18e2fd58edf5324ca24ca68bfabdb/src/verbecc/data/xml/conjugations/conjugations-fr.xml
           # Les empreintes que le dépôt a notées : une source qui a bougé arrête le job.
           python3 - "$dir" work/dictionnaire/data/sources.lock <<'PY'
           import hashlib, json, sys
           directory, lock = sys.argv[1], json.load(open(sys.argv[2]))
-          expected = {"Lexique383.tsv": lock["lexique"]["sha256"], "verbs-fr.xml": lock["verbiste"]["verbs"], "conjugations-fr.xml": lock["verbiste"]["conjugations"]}
+          expected = {"verbs-fr.xml": lock["verbiste"]["verbs"], "conjugations-fr.xml": lock["verbiste"]["conjugations"]}
           for name, want in expected.items():
               got = hashlib.sha256(open(f"{directory}/{name}", "rb").read()).hexdigest()
               print("ok   " if got == want else "::error::empreinte différente de sources.lock : ", name, got)
