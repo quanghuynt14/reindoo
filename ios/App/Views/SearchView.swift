@@ -12,6 +12,8 @@ struct SearchView: View {
     @State private var keyboardTop: CGFloat?
     /// Le bas de la page, au-dessus de la barre d'onglets.
     @State private var pageBottom: CGFloat = 0
+    /// La place que le champ prend au bas de la liste.
+    @State private var barHeight: CGFloat = 66
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -62,15 +64,29 @@ struct SearchView: View {
         // Le geste accompagne celui des lignes : un mot s'ouvre toujours.
         .scrollDismissesKeyboard(.immediately)
         .simultaneousGesture(TapGesture().onEnded { isTyping = false })
-        // Le champ est en bas, sous le pouce. Il monte avec le clavier.
+        // La liste garde sa marge et passe derrière le verre du champ.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SearchBar(
-                text: Binding(get: { state.query }, set: { model.send(.setQuery($0)) }),
-                prompt: state.prompt, clearLabel: state.clearLabel,
-                hideKeyboardLabel: state.hideKeyboardLabel, isTyping: $isTyping,
-                clear: { model.send(.clear) }, submit: { model.send(.submit) }
-            )
-            .padding(.bottom, keyboardTop.map { max(0, pageBottom - $0) } ?? 0)
+            Color.clear.frame(height: barHeight).allowsHitTesting(false).accessibilityHidden(true)
+        }
+        // Le champ est en bas, sous le pouce. Le clavier se lève pendant que la
+        // page revient, et SwiftUI, alors, ne monte pas le champ : on le monte
+        // nous-mêmes, toujours. Lui seul ignore le clavier : posé sur la page
+        // entière, `ignoresSafeArea` coupait la liste net au-dessus du champ.
+        .overlay {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                SearchBar(
+                    text: Binding(get: { state.query }, set: { model.send(.setQuery($0)) }),
+                    prompt: state.prompt, clearLabel: state.clearLabel,
+                    hideKeyboardLabel: state.hideKeyboardLabel, isTyping: $isTyping,
+                    clear: { model.send(.clear) }, submit: { model.send(.submit) }
+                )
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+                .padding(.bottom, keyboardTop.map { max(0, pageBottom - $0) } ?? 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { pageBottom = $0 }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         // Un mot s'ouvre, le clavier descend ; on revient, il se lève : Core le
         // dit, le champ suit ; sous le doigt, c'est Core qui l'apprend.
@@ -84,13 +100,9 @@ struct SearchView: View {
                 model.send(.returning)
                 raiseKeyboard()
             }
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { pageBottom = $0 }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
-        // Le clavier se lève pendant que la page revient, et SwiftUI, alors, ne
-        // monte pas le champ : on le monte nous-mêmes, toujours.
-        .ignoresSafeArea(.keyboard, edges: .bottom)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { follow($0) }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(Self.keyboardMove) { keyboardTop = nil }
