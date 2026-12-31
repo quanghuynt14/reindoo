@@ -163,7 +163,7 @@ public final class ReviewViewModel: Introspectable {
         /// recachent leur moitié : elles repartent dans le nouveau sens.
         case flipDirection
         /// Le geste sur un mot. `knew` (vers la gauche) : il ne revient pas
-        /// avant deux tours. `forgot` (vers la droite) : il revient deux fois
+        /// avant le jour que sa mémoire a fixé. `forgot` (vers la droite) : il revient deux fois
         /// par tour. Le reel passe à la carte suivante.
         case answer(String?, Recall)
     }
@@ -174,11 +174,6 @@ public final class ReviewViewModel: Introspectable {
     public nonisolated static let colours = "colours"
     static let sceneSetting = "reel.scene"
     static let directionSetting = "reel.direction"
-    /// Le numéro du dernier tour tiré. Il survit au lancement : un mot su
-    /// ne revient pas parce que l'app a redémarré.
-    static let lapSetting = "reel.lap"
-    /// Les tours qu'un mot su laisse passer avant de revenir.
-    static let knownSkips = 2
 
     public private(set) var state = State()
 
@@ -196,6 +191,8 @@ public final class ReviewViewModel: Introspectable {
     /// L'historique dont le reel est tiré. Tant qu'il ne change pas, le reel
     /// ne bouge pas : revenir d'une entrée ne rebat pas les cartes.
     private var dealtFrom: [SavedWord]?
+    /// Quand les cartes ont été tirées. Un autre jour attend d'autres mots.
+    private var dealtAt: Date?
     /// Combien de fois chaque identifiant a servi : un mot revient à chaque
     /// tour, et chaque carte doit rester unique.
     private var issued: [String: Int] = [:]
@@ -233,7 +230,6 @@ public final class ReviewViewModel: Introspectable {
         state.swipeHint = copy.swipeHint
         state.removeLabel = copy.removeWord
         state.cancelLabel = copy.cancel
-        lap = (try? user.setting(Self.lapSetting)).flatMap { $0.flatMap(Int.init) } ?? 0
         if let saved = try? user.setting(Self.directionSetting), let direction = Direction(rawValue: saved) {
             state.direction = direction
         }
@@ -285,7 +281,8 @@ public final class ReviewViewModel: Introspectable {
     public func send(_ action: Action) {
         switch action {
         case .appear:
-            if (try? user.toReview(limit: Self.deckLimit)) != dealtFrom {
+            let today = dealtAt.map { Calendar.current.isDate($0, inSameDayAs: user.currentTime()) } ?? false
+            if !today || (try? user.toReview(limit: Self.deckLimit)) != dealtFrom {
                 deal()
             } else {
                 refreshLikes()
@@ -361,22 +358,25 @@ public final class ReviewViewModel: Introspectable {
             state.cards[index].isRevealed = true
             state.cards[index].wasRevealed = true
             // Une question réussie ou manquée est aussi un rappel : elle compte.
+            // Manquée, elle garde le mot « à revoir » : sans cela il
+            // attendrait demain, alors qu'on vient de l'oublier.
             let card = state.cards[index]
             let answer: Recall = card.choices[choice].isCorrect ? .knew : .forgot
-            if (try? user.recall(WordKey(card.language, card.word), answer)) != nil {
+            let key = WordKey(card.language, card.word)
+            do {
+                if answer == .knew { try user.recall(key, answer) } else { try user.mark(key, answer) }
                 state.cards[index].recall = answer
-            }
+            } catch {}
         case .answer(let id, let answer):
             guard let index = index(of: id), state.cards[index].asksRecall else { return }
             let card = state.cards[index]
-            let returnLap = card.lap + Self.knownSkips + 1
-            guard (try? user.mark(WordKey(card.language, card.word), answer, returnLap: returnLap)) != nil else { return }
+            guard (try? user.mark(WordKey(card.language, card.word), answer)) != nil else { return }
             state.cards[index].recall = answer
             // Le tour suivant est peut-être déjà tiré : un mot su en sort.
             if answer == .knew {
                 let doomed = state.cards.indices.filter { other in
                     other > index && other > state.position
-                        && state.cards[other].kind == .word && state.cards[other].lap < returnLap
+                        && state.cards[other].kind == .word
                         && state.cards[other].word == card.word && state.cards[other].language == card.language
                 }
                 for other in doomed.reversed() { state.cards.remove(at: other) }
@@ -450,6 +450,9 @@ public final class ReviewViewModel: Introspectable {
     private static let deckLimit = 500
     /// Les cartes tirées d'avance, au-delà de celle à l'écran.
     private static let ahead = 3
+    /// Un tour qui a moins de mots que cela en appelle avant leur jour ; la
+    /// moitié de l'historique suffit quand il est court.
+    private static let fullLap = 10
     /// Le nombre de mots entre deux surprises. Il varie : on ne sait pas quand
     /// vient la prochaine.
     private static let gaps = [5, 4, 6, 5, 7]
@@ -474,6 +477,7 @@ public final class ReviewViewModel: Introspectable {
     /// Repart de zéro : un historique relu, un premier tour, la première carte.
     private func deal() {
         dealtFrom = (try? user.toReview(limit: Self.deckLimit)) ?? []
+        dealtAt = user.currentTime()
         state.cards = []
         state.position = 0
         issued = [:]
@@ -502,14 +506,15 @@ public final class ReviewViewModel: Introspectable {
     /// Ajoute des tours tant qu'il manque des cartes devant celle à l'écran.
     private func topUp() {
         for _ in 0..<8 where state.cards.count - 1 - state.position < Self.ahead {
-            // Rien à tirer : inutile d'insister. Un tour vide, lui, compte :
-            // si tous les mots sont sus, ils reviennent sans attendre.
+            // Rien à tirer : inutile d'insister.
             if !appendLap() { return }
         }
     }
 
-    /// Un tour : chaque mot une fois. Un mot aimé ou gardé à revoir deux
-    /// fois ; un mot su attend son tour de retour.
+    /// Un tour : chaque mot attendu une fois. Un mot aimé ou gardé à revoir
+    /// deux fois ; un mot su attend le jour que sa mémoire a fixé. S'il reste
+    /// trop peu de mots, quelques-uns reviennent avant leur jour : le reel ne
+    /// finit pas, et ne montre pas toujours le même.
     /// Rend `false` s'il n'y a aucun mot à tirer, même plus tard.
     @discardableResult
     private func appendLap() -> Bool {
@@ -517,20 +522,39 @@ public final class ReviewViewModel: Introspectable {
         guard !all.isEmpty else { return false }
         self.lap += 1
         let number = self.lap
-        try? user.setSetting(Self.lapSetting, String(number))
 
-        let marks = (try? user.marks()) ?? [:]
-        let kept = all.filter { (marks[$0.key]?.returnLap ?? 0) <= number }
+        let hard = (try? user.hard()) ?? []
+        let memories = (try? user.memories()) ?? [:]
+        let now = user.currentTime()
+        var kept = Set(all.map(\.key).filter { key in
+            hard.contains(key) || memories[key]?.isDue(on: now) ?? true
+        })
+        let enough = min(Self.fullLap, max(2, (all.count + 1) / 2))
+        if kept.count < enough {
+            // Ceux que ce reel a le moins montrés, puis le jour le plus proche.
+            let early = all.map(\.key).filter { !kept.contains($0) }.sorted { one, other in
+                let shown = (issued[Self.name(one), default: 0], issued[Self.name(other), default: 0])
+                if shown.0 != shown.1 { return shown.0 < shown.1 }
+                return (memories[one]?.due ?? now) < (memories[other]?.due ?? now)
+            }
+            kept.formUnion(early.prefix(enough - kept.count))
+        }
+
+        let ready = all.filter { kept.contains($0.key) }
         var lap: [SavedWord]
         switch state.sort {
-        case .random: lap = shuffle(kept)
-        case .newest: lap = kept
-        case .oldest: lap = kept.reversed()
+        case .random:
+            // D'abord ce qu'on est le plus près d'oublier, le reste mélangé.
+            let risks = memories.filter { $0.value.isDue(on: now) }.mapValues { $0.retrievability(at: now) }
+            let due = ready.filter { risks[$0.key] != nil }.sorted { risks[$0.key, default: 1] < risks[$1.key, default: 1] }
+            lap = due + shuffle(ready.filter { risks[$0.key] == nil })
+        case .newest: lap = ready
+        case .oldest: lap = ready.reversed()
         }
 
         // Le second passage d'un mot aimé, ou gardé à revoir, tombe loin du premier.
         let liked = (try? user.liked()) ?? []
-        let twice = liked.union(marks.filter(\.value.isHard).keys)
+        let twice = liked.union(hard)
         let count = lap.count
         if count >= 3, !twice.isEmpty {
             let shift = max(2, count / 2)
@@ -564,7 +588,7 @@ public final class ReviewViewModel: Introspectable {
     }
 
     private func card(_ kind: Card.Kind, for entry: Entry, liked: Set<WordKey>, badge: String? = nil) -> Card {
-        let key = "\(entry.language.rawValue)/\(entry.word)"
+        let key = Self.name(WordKey(entry.language, entry.word))
         var card = Card(
             id: issue(kind == .word ? key : "\(kind.rawValue)/\(key)"), kind: kind,
             word: entry.word, language: entry.language,
@@ -582,6 +606,8 @@ public final class ReviewViewModel: Introspectable {
         Self.dress(&card, in: state.scene)
         return card
     }
+
+    private static func name(_ key: WordKey) -> String { "\(key.language.rawValue)/\(key.word)" }
 
     /// La première carte d'un mot porte son nom ; les suivantes, un numéro.
     private func issue(_ base: String) -> String {

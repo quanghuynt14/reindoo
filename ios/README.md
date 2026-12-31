@@ -191,11 +191,12 @@ secrets ; la fiche `com.reindoo.han` doit exister dans App Store Connect.
 - Le reel ne finit pas. Un cœur fait revenir un mot deux fois par tour. Entre les mots viennent des
   surprises : une question, un mot nouveau, le compte de la série. Leur tirage passe par `chance`,
   que les fixtures remplacent : les tests ne doivent rien au hasard.
-- Un mot se balaie de côté, sens montré ou non. Vers la gauche, « je sais » : il saute les deux tours
-  suivants et revient au troisième. Vers la droite, « à revoir » : il passe deux fois par tour jusqu'à
-  ce qu'on le sache. Le geste passe à la carte suivante. Le numéro du tour survit au lancement.
-  Chaque geste compte aussi pour FSRS (`Memory.swift`) et le journal `recall`, qui restent sur
-  l'appareil : le serveur ne les connaît pas encore.
+- Un mot se balaie de côté, sens montré ou non. Vers la gauche, « je sais » : il ne revient
+  que le jour fixé par FSRS (`Memory.swift`). Vers la droite, « à revoir » : il passe deux fois par
+  tour jusqu'à ce qu'on le sache. Le geste passe à la carte suivante. Un tour commence par les mots
+  attendus, le plus près d'être oublié en tête. S'il reste trop peu de mots, quelques-uns reviennent
+  avant leur jour. La mémoire et le journal `recall` restent sur l'appareil : le serveur ne les
+  connaît pas encore.
 - Le livre d'une carte ouvre l'entrée en feuille, par-dessus le reel : un glissement vers le bas la
   referme sur la même carte. La corbeille retire un mot sans intérêt, après confirmation : il quitte
   le reel, l'historique le garde. Le chercher à nouveau le rend.

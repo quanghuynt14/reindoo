@@ -8,14 +8,6 @@ public enum Recall: String, Codable, Sendable, CaseIterable {
     case knew
 }
 
-/// Ce que le geste du reel a dit d'un mot.
-public struct Mark: Equatable, Sendable {
-    /// Gardé « à revoir » : il revient deux fois par tour.
-    public var isHard: Bool
-    /// Su : il ne revient pas avant ce tour.
-    public var returnLap: Int
-}
-
 /// Ce que l'app sait de la mémoire d'un mot, au sens de FSRS.
 public struct Memory: Codable, Equatable, Sendable {
     /// En jours : le temps au bout duquel la chance de se souvenir tombe à 90 %.
@@ -27,6 +19,12 @@ public struct Memory: Codable, Equatable, Sendable {
     public var due: Date
     public var reviews: Int
     public var lapses: Int
+
+    /// Le mot est attendu ce jour-là. Le jour compte, pas l'heure : un mot
+    /// revu hier soir n'attend pas ce soir.
+    public func isDue(on date: Date, calendar: Calendar = .current) -> Bool {
+        calendar.startOfDay(for: due) <= date
+    }
 
     /// La chance de se souvenir du mot à cet instant, de 0 à 1.
     public func retrievability(at date: Date) -> Double {

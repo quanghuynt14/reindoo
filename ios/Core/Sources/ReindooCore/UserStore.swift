@@ -238,25 +238,25 @@ public final class UserStore {
         return result
     }
 
-    /// Le geste du reel : « à revoir » rend le mot difficile, « je sais » le
-    /// met de côté jusqu'au tour `returnLap`. La réponse compte aussi pour
-    /// la mémoire, dans la même transaction.
-    public func mark(_ key: WordKey, _ answer: Recall, returnLap: Int) throws {
+    /// Le geste du reel : « à revoir » rend le mot difficile, « je sais » ne
+    /// le rend plus. La réponse compte aussi pour la mémoire, qui dit le jour
+    /// du retour, dans la même transaction. `returnLap` ne sert plus : le reel
+    /// comptait les tours avant de lire ce jour.
+    public func mark(_ key: WordKey, _ answer: Recall) throws {
         try database.transaction {
             try writeRecall(key, answer)
             try database.run(
-                "INSERT OR REPLACE INTO mark (language, word, hard, returnLap) VALUES (?, ?, ?, ?)",
-                arguments(key) + [.int(answer == .forgot ? 1 : 0), .int(Int64(answer == .knew ? returnLap : 0))]
+                "INSERT OR REPLACE INTO mark (language, word, hard, returnLap) VALUES (?, ?, ?, 0)",
+                arguments(key) + [.int(answer == .forgot ? 1 : 0)]
             )
         }
     }
 
-    public func marks() throws -> [WordKey: Mark] {
-        let rows = try database.query("SELECT language, word, hard, returnLap FROM mark") { row -> (WordKey, Mark)? in
-            guard let language = Language(rawValue: row.text(0)) else { return nil }
-            return (WordKey(language, row.text(1)), Mark(isHard: row.int(2) != 0, returnLap: Int(row.int(3))))
-        }
-        return Dictionary(rows.compactMap { $0 }, uniquingKeysWith: { first, _ in first })
+    /// Les mots gardés « à revoir » : ils passent deux fois par tour.
+    public func hard() throws -> Set<WordKey> {
+        Set(try database.query("SELECT language, word FROM mark WHERE hard <> 0") { row in
+            Language(rawValue: row.text(0)).map { WordKey($0, row.text(1)) }
+        }.compactMap { $0 })
     }
 
     @discardableResult

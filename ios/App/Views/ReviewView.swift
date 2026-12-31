@@ -6,6 +6,7 @@ import SwiftUI
 struct ReviewView: View {
     let model: ReviewViewModel
 
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("reel.readAloud") private var readAloud = true
     /// Le décor se fige pendant qu'on fait défiler, et quand l'onglet n'est
     /// pas à l'écran : le défilement passe avant lui.
@@ -220,6 +221,10 @@ struct ReviewView: View {
         .onAppear {
             visible = true
             model.send(.appear)
+        }
+        // Rouverte un autre jour, l'app montre les mots de ce jour-là.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, visible { model.send(.appear) }
         }
         .onDisappear {
             visible = false

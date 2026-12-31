@@ -67,6 +67,11 @@ import Testing
         try cards(app).compactMap { $0["word"] as? String }
     }
 
+    /// Les mots à réviser, sans les surprises, qui en montrent d'autres.
+    private func reel(_ app: Harness) throws -> [String] {
+        try cards(app).filter { $0["kind"] as? String == "word" }.compactMap { $0["word"] as? String }
+    }
+
     private func scroll(_ app: Harness, to index: Int) throws {
         let from: Int = try #require(try app.state("position"))
         guard index > from else { return }
@@ -105,18 +110,26 @@ import Testing
         }
     }
 
-    @Test func aKnownWordSkipsTwoLapsThenComesBack() throws {
+    @Test func aKnownWordWaitsForItsDay() throws {
         let app = try Harness(.returning)
         try app.do("selectTab", #"{"name":"review"}"#)
-        let first: Int = try #require(try app.state("cards.0.lap"))
         #expect(try words(app) == ["aller", "élève", "go", "venir"])
 
         try app.do("answer", #"{"name":"knew"}"#)
         try scroll(app, to: 20)
-        let laps = try laps(app)
-        #expect(laps[first + 1] == ["élève", "go", "venir"])
-        #expect(laps[first + 2] == ["élève", "go", "venir"])
-        #expect(laps[first + 3]?.contains("aller") == true, "il revient au troisième tour")
+        #expect(try reel(app).filter { $0 == "aller" }.count == 1, "su, il ne revient pas de la journée")
+
+        // Le calendrier l'attend dans trois jours : ni avant, ni après un redémarrage.
+        try app.do("restart")
+        #expect(try Set(reel(app)) == ["élève", "go", "venir"])
+        app.clock.now += 1 * FSRS.day
+        try app.do("appear")
+        #expect(try Set(reel(app)) == ["élève", "go", "venir"])
+
+        app.clock.now += 2 * FSRS.day
+        try app.do("appear")
+        #expect(try app.state("position") == 0, "un autre jour, d'autres cartes")
+        #expect(try words(app) == ["aller", "élève", "go", "venir"])
     }
 
     @Test func aKnownWordLeavesALapAlreadyDealt() throws {
@@ -129,10 +142,35 @@ import Testing
 
         try app.do("answer", #"{"name":"knew"}"#)
         try scroll(app, to: 20)
-        let laps = try laps(app)
-        #expect(laps[first + 1]?.contains(word) == false)
-        #expect(laps[first + 2]?.contains(word) == false)
-        #expect(laps[first + 3]?.contains(word) == true)
+        #expect(try laps(app).filter { $0.key > first }.values.allSatisfy { !$0.contains(word) })
+    }
+
+    @Test func theWordNearestToBeingForgottenComesFirst() throws {
+        let app = try Harness(.returning)
+        try app.app.user.recall(WordKey(.french, "venir"), .knew)
+        app.clock.now += 1 * FSRS.day
+        try app.app.user.recall(WordKey(.english, "go"), .knew)
+        app.clock.now += 9 * FSRS.day
+        try app.do("selectTab", #"{"name":"review"}"#)
+        #expect(try words(app) == ["venir", "go", "aller", "élève"], "les mots attendus, puis les autres")
+
+        // Un ordre choisi reste celui qu'on a choisi.
+        try app.do("setSort", #"{"name":"newest"}"#)
+        #expect(try words(app).first != "venir")
+    }
+
+    @Test func aLoneHardWordIsNotTheWholeReel() throws {
+        let app = try Harness(.returning)
+        for (language, word) in [(Language.french, "élève"), (.french, "venir"), (.english, "go")] {
+            try app.app.user.recall(WordKey(language, word), .knew)
+        }
+        try app.do("selectTab", #"{"name":"review"}"#)
+        try app.do("restart")
+        try app.do("answer", #"{"name":"forgot"}"#)
+        try scroll(app, to: 20)
+        let words = try reel(app)
+        #expect(Set(words) == ["aller", "élève", "go", "venir"], "les autres tiennent compagnie, à tour de rôle")
+        #expect(!zip(words, words.dropFirst()).contains { $0 == $1 }, "jamais deux fois de suite")
     }
 
     @Test func aHardWordComesTwiceInEveryLap() throws {
@@ -150,7 +188,7 @@ import Testing
 
         // Su ensuite, il n'est plus difficile.
         try app.do("answer", #"{"name":"knew","id":"french/aller#2"}"#)
-        #expect(try app.app.user.marks()[WordKey(.french, "aller")]?.isHard == false)
+        #expect(try app.app.user.hard().isEmpty)
     }
 
     @Test func whenEveryWordIsKnownTheReelStillGoesOn() throws {
@@ -159,15 +197,6 @@ import Testing
         for _ in 0..<4 { try app.do("answer", #"{"name":"knew"}"#) }
         try scroll(app, to: 12)
         #expect(try app.state("position") == 12)
-    }
-
-    @Test func theLapCountSurvivesARestart() throws {
-        let app = try Harness(.returning)
-        try app.do("selectTab", #"{"name":"review"}"#)
-        let first: Int = try #require(try app.state("cards.0.lap"))
-        try app.do("restart")
-        #expect(try app.state("cards.0.lap") == first + 1)
-        #expect(try app.app.user.setting("reel.lap") == String(first + 1))
     }
 
     @Test func aQuizAnswerCountsAsARecall() throws {
@@ -183,6 +212,7 @@ import Testing
         let word = try #require(try cards(app)[quiz]["word"] as? String)
         #expect(try app.app.user.recalls().map(\.answer) == [.forgot])
         #expect(try app.app.user.recalls().first?.key.word == word)
+        #expect(try app.app.user.hard().map(\.word) == [word], "manqué, il revient aujourd'hui")
         // Une question ne se balaie pas.
         try app.do("answer", #"{"name":"knew"}"#)
         #expect(try app.app.user.recalls().count == 1)
@@ -194,10 +224,10 @@ import Testing
         let key = WordKey(.french, "aller")
         let first = try UserStore(path: path, now: { Date(timeIntervalSince1970: 1_800_000_000) })
         let memory = try first.recall(key, .knew)
-        try first.mark(WordKey(.english, "go"), .forgot, returnLap: 9)
+        try first.mark(WordKey(.english, "go"), .forgot)
         let again = try UserStore(path: path)
         #expect(try again.memory(key) == memory)
         #expect(try again.recalls().count == 2)
-        #expect(try again.marks()[WordKey(.english, "go")] == Mark(isHard: true, returnLap: 0))
+        #expect(try again.hard() == [WordKey(.english, "go")])
     }
 }
