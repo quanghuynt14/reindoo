@@ -79,6 +79,9 @@ public final class ReviewViewModel: Introspectable {
         public var ipa: String
         public var gloss: String
         public var example: Example?
+        /// La phrase où l'utilisateur a vu ce mot. Elle prend la place de
+        /// l'exemple : c'est la sienne.
+        public var sentence: SentenceState? = nil
         /// Le mot de base d'une forme : « went » ne dit que « quá khứ của go »,
         /// la carte donne aussi « go · đi ».
         public var root: String? = nil
@@ -285,7 +288,7 @@ public final class ReviewViewModel: Introspectable {
             if !today || (try? user.toReview(limit: Self.deckLimit)) != dealtFrom {
                 deal()
             } else {
-                refreshLikes()
+                refreshCards()
             }
         case .cycleSort:
             let all = Sort.allCases
@@ -398,15 +401,20 @@ public final class ReviewViewModel: Introspectable {
         case .closeEntry:
             guard entry != nil else { return }
             entry = nil
-            refreshLikes()
+            refreshCards()
         case .remove(let id):
             guard let index = index(of: id), state.cards[index].kind == .word else { return }
             remove(at: index)
         }
     }
 
-    /// Le cœur a pu changer dans le détail d'un mot.
-    private func refreshLikes() {
+    /// Le cœur et la phrase ont pu changer dans le détail d'un mot.
+    private func refreshCards() {
+        for index in state.cards.indices where state.cards[index].kind != .streak {
+            let key = WordKey(state.cards[index].language, state.cards[index].word)
+            let seen = sentence(of: key)
+            if state.cards[index].sentence != seen { state.cards[index].sentence = seen }
+        }
         guard let liked = try? user.liked() else { return }
         for index in state.cards.indices where state.cards[index].kind != .streak {
             let card = state.cards[index]
@@ -599,12 +607,18 @@ public final class ReviewViewModel: Introspectable {
             hue: Self.hue(of: key), badge: badge, choices: [], picked: nil
         )
         card.memo = MemoState(entry.memo, word: entry.word, copy: copy)
+        card.sentence = sentence(of: WordKey(entry.language, entry.word))
         if let root = lexicon.roots(of: entry, limit: 1).first {
             card.root = "\(root.word) · \(Text.withoutAsides(root.translated))"
         }
         if kind == .word { card.removeTitle = copy.removeTitle(entry.word) }
         Self.dress(&card, in: state.scene)
         return card
+    }
+
+    private func sentence(of key: WordKey) -> SentenceState? {
+        guard let seen = (try? user.sentence(key)) ?? nil else { return nil }
+        return SentenceState(seen, now: user.currentTime(), copy: copy)
     }
 
     private static func name(_ key: WordKey) -> String { "\(key.language.rawValue)/\(key.word)" }

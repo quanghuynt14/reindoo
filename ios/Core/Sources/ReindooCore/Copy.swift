@@ -1,3 +1,5 @@
+import Foundation
+
 /// La langue de l'interface. Les gloses, elles, restent en vietnamien : c'est
 /// ce que le lexique contient.
 public enum UILanguage: String, Codable, Sendable, CaseIterable {
@@ -98,10 +100,29 @@ public struct Copy: Equatable, Sendable {
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
+    /// Au-dessus d'une phrase collée, dont chaque mot se touche.
+    public var passageTitle: String { pick("Tap the word to look up", "Touchez le mot à chercher", "Chạm vào từ muốn tra") }
+
+    /// « 1 January », « 1 janvier », « 1 tháng 1 » ; l'année si ce n'est pas
+    /// celle en cours.
+    public func day(_ date: Date, now: Date) -> String {
+        let sameYear = Calendar.current.component(.year, from: date) == Calendar.current.component(.year, from: now)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: ui.rawValue)
+        formatter.dateFormat = pick("d MMMM", "d MMMM", "d 'tháng' M") + (sameYear ? "" : pick(" yyyy", " yyyy", ", yyyy"))
+        return formatter.string(from: date)
+    }
+
     public var clearField: String { pick("Clear", "Effacer", "Xoá") }
     public var hideKeyboard: String { pick("Hide keyboard", "Baisser le clavier", "Ẩn bàn phím") }
 
     // MARK: Une entrée
+
+    public var addSentence: String { pick("Add where you saw it", "Ajouter la phrase où vous l'avez vu", "Thêm câu bạn đã gặp từ này") }
+    public var editSentence: String { pick("Edit the sentence", "Modifier la phrase", "Sửa câu") }
+    public var sentenceTitle: String { pick("Where you saw it", "Où vous l'avez vu", "Câu bạn đã gặp") }
+    public var sentencePrompt: String { pick("Type or paste the sentence", "Écrivez ou collez la phrase", "Gõ hoặc dán câu vào đây") }
+    public var save: String { pick("Save", "Enregistrer", "Lưu") }
 
     public func notFound(_ query: String) -> String {
         pick("No entry for “\(query)”", "Aucune entrée pour « \(query) »", "Không tìm thấy từ “\(query)”")

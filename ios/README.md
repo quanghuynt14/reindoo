@@ -185,6 +185,7 @@ secrets ; la fiche `com.reindoo.han` doit exister dans App Store Connect.
 - Ce que l'utilisateur voit est dans `state`. Ce qu'il peut faire est une `Action`.
 - `send` est le seul endroit où l'état change.
 - L'historique garde (langue, mot), jamais un identifiant du lexique.
+- Une phrase par mot, celle où on l'a lu : collée dans la recherche ou écrite depuis l'entrée. Le reel la montre à la place de l'exemple. Elle reste sur l'appareil ; effacer le mot de l'historique l'efface.
 - L'interface parle anglais, français et vietnamien. Tout le texte vient de `Copy.swift` et passe par l'état des écrans : une vue n'écrit aucun mot. Reindoo s'ouvre en vietnamien, même sur un téléphone en français ; on change dans Réglages › Reindoo › Langue. Reindoo Hán Việt suit la langue du téléphone.
 - Pas de liste de favoris : l'app garde l'historique, et le reel (« Reels ») le fait réviser.
 - La corbeille du reel retire le mot du reel seulement : il reste dans l'historique. Le chercher à nouveau le ramène.

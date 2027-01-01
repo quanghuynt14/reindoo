@@ -44,6 +44,11 @@ public final class SearchViewModel: Introspectable {
         /// L'explication, ouverte par-dessus la page.
         public var explanation: Explanation?
         public var listenLabel = ""
+        /// Une phrase copiée peut se coller : chacun de ses mots se touche.
+        public var canPaste = false
+        public var passageTitle = ""
+        /// La phrase collée, ouverte par-dessus la page.
+        public var passage: Passage?
     }
 
     /// Les mots d'une ligne d'accueil, leur sens, et l'histoire derrière.
@@ -121,6 +126,11 @@ public final class SearchViewModel: Introspectable {
         case closeExplanation
         /// Un mot de l'explication : son entrée s'ouvre.
         case openPoint(Int)
+        /// Coller un texte. Un mot seul va dans le champ ; une phrase s'ouvre.
+        case paste(String)
+        case closePassage
+        /// Un mot de la phrase : son entrée s'ouvre, et garde la phrase.
+        case openWord(Int)
     }
 
     public private(set) var state = State()
@@ -138,7 +148,9 @@ public final class SearchViewModel: Introspectable {
     private var isAway = false
     /// La page couverte s'est déjà vidée.
     private var isReset = false
-    private let open: (String, Language) -> Void
+    /// La langue de la phrase collée.
+    private var passageLanguage: Language?
+    private let open: (String, Language, SentenceDraft?) -> Void
     private let copy: Copy
     /// Les langues que l'app offre, dans l'ordre de l'édition.
     private let languages: [Language]
@@ -149,7 +161,7 @@ public final class SearchViewModel: Introspectable {
     /// La langue du dernier écran « introuvable », quand aucune n'est choisie.
     private var fallback: Language { languages.first ?? .french }
 
-    init(lexicon: Lexicon, user: UserStore, copy: Copy, languages: [Language], edition: Edition, hour: @escaping () -> Int, chance: @escaping (Int) -> Int, open: @escaping (String, Language) -> Void) {
+    init(lexicon: Lexicon, user: UserStore, copy: Copy, languages: [Language], edition: Edition, hour: @escaping () -> Int, chance: @escaping (Int) -> Int, open: @escaping (String, Language, SentenceDraft?) -> Void) {
         self.lexicon = lexicon
         self.hour = hour
         self.chance = chance
@@ -166,6 +178,9 @@ public final class SearchViewModel: Introspectable {
         state.meaningsTitle = copy.meaningsIn
         state.reorderHint = copy.reorderHint
         state.routesTitle = copy.tabsExample
+        // Le chinois n'a pas d'espaces : ses phrases ne se découpent pas ainsi.
+        state.canPaste = edition == .reindoo
+        state.passageTitle = copy.passageTitle
         greet()
         refresh()
     }
@@ -229,7 +244,38 @@ public final class SearchViewModel: Introspectable {
             state.explanation = nil
             state.isFieldActive = false
             isAway = true
-            open(word, point.language)
+            open(word, point.language, nil)
+            return
+        case .paste(let raw):
+            guard state.canPaste else { return }
+            let text = SentenceText.clean(raw)
+            guard !text.isEmpty else { return }
+            let pieces = SentenceText.pieces(text)
+            let words = pieces.filter(\.isWord).map(\.text)
+            // « faire du vélo » a son entrée : ce n'est pas une phrase à ouvrir.
+            let isEntry = words.count <= 6 && searched.contains { (try? lexicon.knows(text, in: $0)) == true }
+            guard words.count > 1, !isEntry else {
+                state.query = isEntry ? text : words.first ?? text
+                break
+            }
+            passageLanguage = language(of: words)
+            state.isFieldActive = false
+            state.passage = Passage(pieces: pieces)
+            return
+        case .closePassage:
+            state.passage = nil
+            return
+        case .openWord(let id):
+            guard let pieces = state.passage?.pieces, pieces.indices.contains(id), pieces[id].isWord else { return }
+            let word = pieces[id].text
+            // « pain » dans une phrase anglaise est anglais. Un mot que la
+            // langue de la phrase n'a pas se cherche partout.
+            let own = passageLanguage.flatMap { (try? lexicon.knows(word, in: $0)) == true ? $0 : nil }
+            let language = own ?? (try? lexicon.bestLanguage(for: word, in: searched)) ?? passageLanguage ?? fallback
+            state.passage = nil
+            state.isFieldActive = false
+            isAway = true
+            open(word, language, SentenceDraft(text: SentenceText.excerpt(pieces, around: id), form: word))
             return
         case .submit:
             let typed = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -243,7 +289,7 @@ public final class SearchViewModel: Introspectable {
                 ?? fallback
             state.isFieldActive = false
             isAway = true
-            open(typed, language)
+            open(typed, language, nil)
         case .open(let word, let language):
             guard !word.isEmpty else { return }
             let language = language
@@ -254,9 +300,21 @@ public final class SearchViewModel: Introspectable {
                 ?? fallback
             state.isFieldActive = false
             isAway = true
-            open(word, language)
+            open(word, language, nil)
         }
         refresh()
+    }
+
+    /// La langue qui connaît le plus de ces mots ; à égalité, la première du
+    /// réglage. Le début suffit à le savoir.
+    private func language(of words: [String]) -> Language? {
+        let sample = words.prefix(40)
+        var best: (language: Language, count: Int)?
+        for language in searched {
+            let count = sample.count { (try? lexicon.knows($0, in: language)) == true }
+            if count > (best?.count ?? 0) { best = (language, count) }
+        }
+        return best?.language
     }
 
     /// Une autre ligne que celle qu'on vient de lire.
@@ -363,7 +421,7 @@ public final class SearchViewModel: Introspectable {
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
     public var nodeActions: [(name: String, input: String)] {
-        [("appear", ""), ("setQuery", "{text}"), ("toggleSearch", "{name: \(names)}"), ("moveSearch", "{from, to}"), ("toggleMeaning", "{name: \(meaningNames)}"), ("moveMeaning", "{from, to}"), ("setLanguage", "{name: all|\(names)}"), ("showLanguages", "{name: both|\(meaningNames)}"), ("submit", ""), ("open", "{word, language?}"), ("clear", ""), ("covered", ""), ("returning", ""), ("returned", ""), ("setFieldActive", "{active}"), ("explain", ""), ("closeExplanation", ""), ("openPoint", "{id}")]
+        [("appear", ""), ("setQuery", "{text}"), ("toggleSearch", "{name: \(names)}"), ("moveSearch", "{from, to}"), ("toggleMeaning", "{name: \(meaningNames)}"), ("moveMeaning", "{from, to}"), ("setLanguage", "{name: all|\(names)}"), ("showLanguages", "{name: both|\(meaningNames)}"), ("submit", ""), ("open", "{word, language?}"), ("clear", ""), ("covered", ""), ("returning", ""), ("returned", ""), ("setFieldActive", "{active}"), ("explain", ""), ("closeExplanation", ""), ("openPoint", "{id}"), ("paste", "{text}"), ("closePassage", ""), ("openWord", "{id}")]
     }
 
     private var names: String { languages.map(\.rawValue).joined(separator: "|") }
@@ -411,6 +469,9 @@ public final class SearchViewModel: Introspectable {
         case "explain": send(.explain)
         case "closeExplanation": send(.closeExplanation)
         case "openPoint": send(.openPoint(try Input.decode(Input.Number.self, input, action: action, expected: "{id}").id))
+        case "paste": send(.paste(try Input.decode(Input.Text.self, input, action: action, expected: "{text}").text))
+        case "closePassage": send(.closePassage)
+        case "openWord": send(.openWord(try Input.decode(Input.Number.self, input, action: action, expected: "{id}").id))
         default: return false
         }
         return true

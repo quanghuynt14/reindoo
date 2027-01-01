@@ -105,6 +105,16 @@ public final class UserStore {
           PRIMARY KEY (language, word)
         ) WITHOUT ROWID;
         """,
+        """
+        CREATE TABLE sentence (
+          language TEXT NOT NULL,
+          word     TEXT NOT NULL,
+          text     TEXT NOT NULL,
+          form     TEXT,
+          at       REAL NOT NULL,
+          PRIMARY KEY (language, word)
+        ) WITHOUT ROWID;
+        """,
     ]
 
     /// `path` vaut `":memory:"` pour une base jetable.
@@ -153,6 +163,8 @@ public final class UserStore {
         let at = now()
         try database.transaction {
             try database.run("DELETE FROM history WHERE language = ? AND word = ?", arguments(key))
+            // Effacer un mot efface aussi où on l'a lu.
+            try database.run("DELETE FROM sentence WHERE language = ? AND word = ?", arguments(key))
             try enqueue(.historyDelete, key, at)
         }
     }
@@ -205,6 +217,31 @@ public final class UserStore {
 
     public func liked() throws -> Set<WordKey> {
         Set(try saved("SELECT language, word, likedAt FROM liked").map(\.key))
+    }
+
+    // MARK: Phrases
+
+    /// Garde la phrase où l'on a vu le mot. Elle reste sur l'appareil : le
+    /// serveur n'a pas de place pour elle.
+    ///
+    /// `corrects` : la même rencontre, mieux écrite, qui garde sa date.
+    public func setSentence(_ key: WordKey, _ text: String, form: String?, corrects: Bool = false) throws {
+        let at = try (corrects ? sentence(key)?.at : nil) ?? now()
+        try database.run(
+            "INSERT OR REPLACE INTO sentence (language, word, text, form, at) VALUES (?, ?, ?, ?, ?)",
+            arguments(key) + [.text(text), form.map(Value.text) ?? .null, .real(at.timeIntervalSince1970)]
+        )
+    }
+
+    public func removeSentence(_ key: WordKey) throws {
+        try database.run("DELETE FROM sentence WHERE language = ? AND word = ?", arguments(key))
+    }
+
+    public func sentence(_ key: WordKey) throws -> SeenSentence? {
+        try database.query("SELECT text, form, at FROM sentence WHERE language = ? AND word = ?", arguments(key)) { row in
+            let form = row.text(1)
+            return SeenSentence(text: row.text(0), form: form.isEmpty ? nil : form, at: Date(timeIntervalSince1970: row.real(2)))
+        }.first
     }
 
     // MARK: Réglages

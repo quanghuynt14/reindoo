@@ -79,7 +79,8 @@ struct SearchView: View {
                     text: Binding(get: { state.query }, set: { model.send(.setQuery($0)) }),
                     prompt: state.prompt, clearLabel: state.clearLabel,
                     hideKeyboardLabel: state.hideKeyboardLabel, isTyping: $isTyping,
-                    clear: { model.send(.clear) }, submit: { model.send(.submit) }
+                    clear: { model.send(.clear) }, submit: { model.send(.submit) },
+                    paste: state.canPaste ? { model.send(.paste($0)) } : nil
                 )
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
                 .padding(.bottom, keyboardTop.map { max(0, pageBottom - $0) } ?? 0)
@@ -92,6 +93,15 @@ struct SearchView: View {
         // dit, le champ suit ; sous le doigt, c'est Core qui l'apprend.
         .onChange(of: state.isFieldActive, initial: true) { _, active in
             if active { raiseKeyboard() } else if isTyping { isTyping = false }
+        }
+        // Sur un fond à part : deux feuilles sur la même vue se gênent.
+        .background {
+            Color.clear.sheet(isPresented: Binding(
+                get: { model.state.passage != nil },
+                set: { if !$0 { model.send(.closePassage) } }
+            )) {
+                passageSheet
+            }
         }
         .background {
             ReturnProbe { back in
@@ -135,6 +145,14 @@ struct SearchView: View {
             // `-settings` : le panneau ouvert, pour la capture.
             if ProcessInfo.processInfo.arguments.contains("-settings") { showsSettings = true }
             #endif
+        }
+    }
+
+    @ViewBuilder private var passageSheet: some View {
+        if let passage = model.state.passage {
+            PassageSheet(passage: passage, title: model.state.passageTitle) { model.send(.openWord($0)) }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
     }
 
@@ -300,6 +318,8 @@ private struct SearchBar: View {
     var isTyping: FocusState<Bool>.Binding
     let clear: () -> Void
     let submit: () -> Void
+    /// Coller la phrase où l'on a lu un mot ; nil : l'édition ne le fait pas.
+    let paste: (@MainActor @Sendable (String) -> Void)?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -313,6 +333,11 @@ private struct SearchBar: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .accessibilityIdentifier("search.field")
+            if text.isEmpty, let paste {
+                PasteSentenceButton(paste: paste)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("search.paste")
+            }
             if !text.isEmpty {
                 Button {
                     clear()

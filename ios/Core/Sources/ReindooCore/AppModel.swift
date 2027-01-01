@@ -62,8 +62,8 @@ public final class AppModel: Introspectable {
         self.languages = languages
         // Seule la recherche date un mot. Le revoir depuis l'historique ou le
         // reel ne le fait pas remonter : la liste garde l'ordre des recherches.
-        let looksUp: (String, Language) -> Void = { [weak self] word, language in
-            self?.push(word, language, remembers: true)
+        let looksUp: (String, Language, SentenceDraft?) -> Void = { [weak self] word, language, draft in
+            self?.push(word, language, remembers: true, draft: draft)
         }
         let revisits: (String, Language) -> Void = { [weak self] word, language in
             self?.push(word, language, remembers: false)
@@ -75,7 +75,7 @@ public final class AppModel: Introspectable {
         review = ReviewViewModel(lexicon: lexicon, user: user, copy: copy, languages: languages, shuffle: shuffle, chance: chance) { [weak self] word, language in
             EntryViewModel(
                 query: word, language: language, languages: languages, edition: edition, lexicon: lexicon, user: user, copy: copy, remembers: false,
-                open: { word, language in self?.review.send(.follow(word, language)) }
+                open: { word, language, _ in self?.review.send(.follow(word, language)) }
             )
         }
         dialogue = DialogueViewModel(user: user, copy: copy)
@@ -113,11 +113,11 @@ public final class AppModel: Introspectable {
         refresh()
     }
 
-    private func push(_ word: String, _ language: Language, remembers: Bool) {
+    private func push(_ word: String, _ language: Language, remembers: Bool, draft: SentenceDraft? = nil) {
         let entry = EntryViewModel(
-            query: word, language: language, languages: languages, edition: edition, lexicon: lexicon, user: user, copy: copy, remembers: remembers,
+            query: word, language: language, languages: languages, edition: edition, lexicon: lexicon, user: user, copy: copy, remembers: remembers, draft: draft,
             // Un renvoi suivi depuis une entrée garde la règle de son onglet.
-            open: { [weak self] word, language in self?.push(word, language, remembers: remembers) }
+            open: { [weak self] word, language, draft in self?.push(word, language, remembers: remembers, draft: draft) }
         )
         stacks[state.tab, default: []].append(entry)
         refresh()

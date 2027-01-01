@@ -57,6 +57,15 @@ struct EntryView: View {
             }
         }
         .likeNotice($notice)
+        // Sur un fond à part : deux feuilles sur la même vue se gênent.
+        .background {
+            Color.clear.sheet(isPresented: Binding(
+                get: { model.state.editor != nil },
+                set: { if !$0 { model.send(.closeEditor) } }
+            )) {
+                editorSheet
+            }
+        }
         .onDisappear { Speaker.shared.stop() }
         .sheet(isPresented: Binding(
             get: { model.state.isMemoShown },
@@ -65,6 +74,15 @@ struct EntryView: View {
             if let memo = model.state.memo {
                 MemoView(memo: memo, closeLabel: model.state.closeLabel) { model.send(.hideMemo) }
             }
+        }
+    }
+
+    @ViewBuilder private var editorSheet: some View {
+        if let editor = model.state.editor {
+            SentenceEditorSheet(
+                editor: editor, write: { model.send(.writeSentence($0)) },
+                save: { model.send(.saveSentence) }, close: { model.send(.closeEditor) }
+            )
         }
     }
 
@@ -166,6 +184,7 @@ struct EntryView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+            sentenceLine(state)
             LanguageTabs(pages: state.pages, selected: state.tab, pager: pager) { language in
                 model.send(.showTab(language))
             }
@@ -191,6 +210,18 @@ struct EntryView: View {
 
         // Ce qui ne dépend pas de la langue où on lit.
         VStack(alignment: .leading, spacing: 14) {
+            if let label = state.addSentenceLabel {
+                Button { tap(.editSentence) } label: {
+                    Label(label, systemImage: "text.quote")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("entry.addSentence")
+            }
+
             if let conjugation = state.conjugation {
                 ConjugationCard(conjugation: conjugation) { tap(.toggleConjugation) }
             }
@@ -208,6 +239,30 @@ struct EntryView: View {
             }
         }
         .padding(.horizontal, Theme.margin)
+    }
+
+    /// La phrase où l'on a vu le mot : trois lignes, et le reste d'un toucher.
+    @ViewBuilder
+    private func sentenceLine(_ state: EntryViewModel.State) -> some View {
+        if let sentence = state.sentence {
+            Button { tap(.editSentence) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(SentenceStyle.text(sentence))
+                        .font(Theme.entryBody.italic())
+                        .lineLimit(3)
+                    Text(sentence.date)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 6)
+            .accessibilityHint(state.editSentenceLabel)
+            .accessibilityIdentifier("entry.sentence")
+        }
     }
 
     /// Une page : le mot lu dans une seule langue.

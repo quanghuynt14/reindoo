@@ -56,12 +56,28 @@ public final class EntryViewModel: Introspectable, Identifiable {
         public var closeLabel = ""
         /// La note est ouverte, par-dessus l'entrée.
         public var isMemoShown = false
+        /// La phrase où l'on a vu ce mot.
+        public var sentence: SentenceState?
+        /// « Ajouter la phrase… » : absent quand il y en a une, ou que
+        /// l'édition n'en garde pas.
+        public var addSentenceLabel: String?
+        public var editSentenceLabel = ""
+        /// La phrase qu'on écrit, par-dessus l'entrée.
+        public var editor: SentenceEditor?
 
         // Introuvable
         public var hint: String?
         public var suggestions: [String] = []
         /// Le mot manque ici, mais l'autre dictionnaire l'a.
         public var elsewhere: [Elsewhere] = []
+    }
+
+    public struct SentenceEditor: Codable, Equatable, Sendable {
+        public var title: String
+        public var prompt: String
+        public var text: String
+        public var saveLabel: String
+        public var cancelLabel: String
     }
 
     /// Le mot dans une seule langue : sa ligne du haut, ses sens, et les mots
@@ -179,13 +195,22 @@ public final class EntryViewModel: Introspectable, Identifiable {
         case toggleConjugation
         /// Déplier une carte de sens repliée, sur la page ouverte.
         case showAllSenses(Int)
+        /// Écrire, coller ou corriger la phrase où l'on a vu le mot.
+        case editSentence
+        case writeSentence(String)
+        /// Une phrase vide retire celle qui était gardée.
+        case saveSentence
+        case closeEditor
     }
 
     public private(set) var state = State()
     /// Ce qu'il faut pour redessiner le tableau, replié ou non.
     private var verb: (verb: Verb, aux: Verb?, highlight: String?)?
 
-    private let open: (String, Language) -> Void
+    private let open: (String, Language, SentenceDraft?) -> Void
+    private let lexicon: Lexicon
+    /// La phrase d'où l'on vient, tant que le bon mot n'est pas trouvé.
+    private let draft: SentenceDraft?
     private let user: UserStore
     private let languages: [Language]
     private let edition: Edition
@@ -197,9 +222,12 @@ public final class EntryViewModel: Introspectable, Identifiable {
     /// révision, non — sinon réviser changerait l'ordre de ce qu'on révise.
     init(
         query: String, language: Language, languages: [Language], edition: Edition, lexicon: Lexicon, user: UserStore, copy: Copy, remembers: Bool,
-        open: @escaping (String, Language) -> Void
+        draft: SentenceDraft? = nil,
+        open: @escaping (String, Language, SentenceDraft?) -> Void
     ) {
         self.open = open
+        self.lexicon = lexicon
+        self.draft = draft
         self.user = user
         self.languages = languages
         self.edition = edition
@@ -211,6 +239,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
         state.listenLabel = copy.listen
         state.memoLabel = copy.memo
         state.closeLabel = copy.close
+        state.editSentenceLabel = copy.editSentence
         state.alsoFromTitle = copy.alsoFrom
         state.derivedTitle = copy.derived
 
@@ -270,6 +299,8 @@ public final class EntryViewModel: Introspectable, Identifiable {
             state.isLiked = (try? user.liked().contains(WordKey(language, entry.word))) ?? false
             // Chercher un mot, c'est aussi s'en souvenir — comme sur le site.
             if remembers { try? user.remember(WordKey(language, entry.word)) }
+            if let draft { try? user.setSentence(WordKey(language, entry.word), draft.text, form: draft.form) }
+            readSentence()
         case .notFound(let typed, let suggestions):
             state.status = .notFound
             state.title = copy.notFound(typed)
@@ -571,11 +602,13 @@ public final class EntryViewModel: Introspectable, Identifiable {
         switch action {
         case .open(let word):
             guard !word.isEmpty else { return }
-            open(word, state.language)
+            // Un renvoi mène à un autre mot, que la phrase n'a pas. Une
+            // proposition, faute d'entrée, est le mot qu'on y a lu.
+            open(word, state.language, state.status == .notFound ? draft : nil)
         case .openElsewhere(let language):
             // On rouvre ce qui a été tapé : la note « est une forme de » suit.
             guard state.elsewhere.contains(where: { $0.language == language }) else { return }
-            open(typed, language)
+            open(typed, language, draft)
         case .showTab(let language):
             guard language != state.tab, state.pages.contains(where: { $0.language == language }) else { return }
             state.tab = language
@@ -597,7 +630,42 @@ public final class EntryViewModel: Introspectable, Identifiable {
             group()
         case .hideMemo:
             state.isMemoShown = false
+        case .editSentence:
+            guard state.status == .found, edition == .reindoo else { return }
+            state.editor = SentenceEditor(
+                title: copy.sentenceTitle, prompt: copy.sentencePrompt, text: state.sentence?.text ?? "",
+                saveLabel: copy.save, cancelLabel: copy.cancel
+            )
+        case .writeSentence(let text):
+            guard state.editor != nil else { return }
+            state.editor?.text = text
+        case .saveSentence:
+            guard let editor = state.editor else { return }
+            let key = WordKey(state.language, state.word)
+            let text = SentenceText.clean(editor.text)
+            do {
+                if text.isEmpty {
+                    try user.removeSentence(key)
+                } else {
+                    let form = SentenceText.form(of: key.word, in: text, key.language, lexicon: lexicon)
+                    try user.setSentence(key, text, form: form, corrects: true)
+                }
+            } catch {
+                // Rien n'est écrit : la phrase reste à l'écran, à réessayer.
+                return
+            }
+            state.editor = nil
+            readSentence()
+        case .closeEditor:
+            state.editor = nil
         }
+    }
+
+    private func readSentence() {
+        guard edition == .reindoo else { return }
+        let seen = (try? user.sentence(WordKey(state.language, state.word))) ?? nil
+        state.sentence = seen.map { SentenceState($0, now: user.currentTime(), copy: copy) }
+        state.addSentenceLabel = seen == nil ? copy.addSentence : nil
     }
 
     // MARK: Introspection
@@ -605,7 +673,7 @@ public final class EntryViewModel: Introspectable, Identifiable {
     public var nodeName: String { "entry" }
     public func nodeState() throws -> Data { try Input.encode(state) }
     public var childNode: (any Introspectable)? { nil }
-    public var nodeActions: [(name: String, input: String)] { [("open", "{word}"), ("openElsewhere", "{name: \(names)}"), ("showTab", "{name: \(names)}"), ("like", ""), ("showMemo", ""), ("hideMemo", ""), ("toggleConjugation", ""), ("showAllSenses", "{id}")] }
+    public var nodeActions: [(name: String, input: String)] { [("open", "{word}"), ("openElsewhere", "{name: \(names)}"), ("showTab", "{name: \(names)}"), ("like", ""), ("showMemo", ""), ("hideMemo", ""), ("toggleConjugation", ""), ("showAllSenses", "{id}"), ("editSentence", ""), ("writeSentence", "{text}"), ("saveSentence", ""), ("closeEditor", "")] }
 
     private var names: String { languages.map(\.rawValue).joined(separator: "|") }
 
@@ -623,6 +691,10 @@ public final class EntryViewModel: Introspectable, Identifiable {
         case "hideMemo": send(.hideMemo)
         case "toggleConjugation": send(.toggleConjugation)
         case "showAllSenses": send(.showAllSenses(try Input.decode(Input.Number.self, input, action: action, expected: "{id}").id))
+        case "editSentence": send(.editSentence)
+        case "writeSentence": send(.writeSentence(try Input.decode(Input.Text.self, input, action: action, expected: "{text}").text))
+        case "saveSentence": send(.saveSentence)
+        case "closeEditor": send(.closeEditor)
         default: return false
         }
         return true

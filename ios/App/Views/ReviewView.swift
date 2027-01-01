@@ -586,20 +586,7 @@ private struct ReelCard: View {
                                 .font(.title3.weight(.medium))
                                 .opacity(0.85)
                         }
-                        if let example = card.example {
-                            VStack(spacing: 4) {
-                                // La phrase source contient le mot : elle attend
-                                // avec lui. La traduction met déjà sur la voie.
-                                if showsWord {
-                                    Text(example.sourceSentence)
-                                        .font(Theme.entryBody.italic())
-                                        .transition(.blurReplace)
-                                }
-                                Text(example.targetTranslation)
-                                    .font(.subheadline)
-                                    .opacity(0.8)
-                            }
-                        }
+                        example
                     }
                     .multilineTextAlignment(.center)
                     .transition(.blurReplace)
@@ -619,6 +606,39 @@ private struct ReelCard: View {
         .padding(.horizontal, Theme.section)
         // Sans rebond : le mot grandit et s'arrête, il ne dépasse pas.
         .animation(.smooth(duration: 0.4), value: isCurrent)
+    }
+
+    /// Le mot dans une phrase : la sienne, ou celle du dictionnaire.
+    @ViewBuilder private var example: some View {
+        if let sentence = card.sentence {
+            // Sa propre phrase, à la place de l'exemple. Elle
+            // contient le mot : elle attend avec lui.
+            if showsWord {
+                VStack(spacing: 4) {
+                    Text(SentenceStyle.text(sentence))
+                        .font(Theme.entryBody.italic())
+                        .lineLimit(7)
+                        .minimumScaleFactor(0.8)
+                    Text(sentence.date)
+                        .font(.subheadline)
+                        .opacity(0.8)
+                }
+                .transition(.blurReplace)
+            }
+        } else if let example = card.example {
+            VStack(spacing: 4) {
+                // La phrase source contient le mot : elle attend
+                // avec lui. La traduction met déjà sur la voie.
+                if showsWord {
+                    Text(example.sourceSentence)
+                        .font(Theme.entryBody.italic())
+                        .transition(.blurReplace)
+                }
+                Text(example.targetTranslation)
+                    .font(.subheadline)
+                    .opacity(0.8)
+            }
+        }
     }
 
     // MARK: Le geste de côté
