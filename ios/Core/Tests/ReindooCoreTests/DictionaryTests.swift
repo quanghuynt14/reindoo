@@ -1005,7 +1005,7 @@ import Testing
 @Suite struct Protocol {
     @Test func unknownActionsAreRefusedAndTheAvailableOnesListed() throws {
         let app = try Harness()
-        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "covered", "returning", "returned", "setFieldActive", "explain", "closeExplanation", "openPoint", "selectTab", "back"])) {
+        #expect(throws: IntrospectionError.unknownAction("toggleStar", available: ["appear", "setQuery", "toggleSearch", "moveSearch", "toggleMeaning", "moveMeaning", "setLanguage", "showLanguages", "submit", "open", "clear", "covered", "returning", "returned", "setFieldActive", "explain", "closeExplanation", "openPoint", "paste", "closePassage", "openWord", "selectTab", "back"])) {
             try app.do("toggleStar")
         }
         #expect(throws: IntrospectionError.badInput(action: "setQuery", expected: "{text}")) {
