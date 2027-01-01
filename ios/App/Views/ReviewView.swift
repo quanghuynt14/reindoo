@@ -516,7 +516,6 @@ private struct ReelCard: View {
         .onTapGesture(count: 2) { doubleTap() }
         .simultaneousGesture(swipeGesture)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .sensoryFeedback(.impact(weight: .light), trigger: pastThreshold)
         .animation(.smooth(duration: 0.5), value: card.isRevealed)
         .sensoryFeedback(.impact(weight: .medium), trigger: card.isLiked)
         .onChange(of: card.isLiked) { _, liked in
